@@ -1,0 +1,2441 @@
+/* ===== Tabletop combat HUD: compact role-sheet treatment ===== */
+.tabletop-sheet {
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+}
+
+:where(html:not([data-ui-theme="warm"])) .tabletop-sheet {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.tabletop-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.08rem 0.65rem;
+  /* Reserve space for the fixed utility menu, including its shell and gap. */
+  padding: 0.55rem calc(4.5rem + env(safe-area-inset-right, 0px)) 0.45rem 2.75rem;
+  border-left-width: 3px;
+}
+
+.tabletop-summary h1 {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  font-size: var(--fs-base);
+  line-height: 1.2;
+}
+
+.tabletop-summary__name {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.tabletop-summary__name.is-placeholder {
+  color: var(--accent-strong);
+}
+
+.tabletop-summary__name:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--accent));
+  outline-offset: 2px;
+}
+
+.tabletop-character-name-input {
+  font-family: inherit;
+  font-variant-numeric: normal;
+  text-align: left;
+}
+
+.tabletop-summary p {
+  grid-column: 1;
+  grid-row: 2;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.tabletop-summary .tabletop-summary__return {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+  justify-self: end;
+  min-height: 44px;
+  padding: 0.45rem 0.65rem;
+  background: var(--control-bg);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.tabletop-primary-tabs,
+.tabletop-action-tabs {
+  gap: 0.15rem;
+  margin: 0 0.55rem 0.4rem;
+  padding: 0.18rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.tabletop-primary-tabs button,
+.tabletop-action-tabs button {
+  min-height: 40px;
+  padding: 0.35rem 0.18rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+}
+
+.tabletop-primary-tabs button.is-active,
+.tabletop-action-tabs button.is-active {
+  border-color: var(--border-strong);
+  background: var(--surface-strong);
+  color: var(--accent-strong);
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+/* Brass identifies primary navigation only in classic dark mode. */
+html:where(:not([data-ui-theme="warm"]))[data-theme="dark"] .tabletop-primary-tabs button:not(:disabled) {
+  color: var(--text-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html:where(:not([data-ui-theme="warm"]))[data-theme="dark"] .tabs-shell .tab-button:hover:not(.active):not(:disabled),
+  html:where(:not([data-ui-theme="warm"]))[data-theme="dark"] .tabletop-primary-tabs button:hover:not(.is-active):not(:disabled) {
+    background: var(--primary-nav-hover-bg);
+    color: var(--text);
+    border-color: var(--primary-nav-hover-border);
+    box-shadow: inset 0 0 0 1px var(--primary-nav-hover-border);
+  }
+}
+
+html:where(:not([data-ui-theme="warm"]))[data-theme="dark"] .tabs-shell .tab-button.active:not(:disabled),
+html:where(:not([data-ui-theme="warm"]))[data-theme="dark"] .tabs-shell .tab-button.active:hover:not(:disabled),
+html:where(:not([data-ui-theme="warm"]))[data-theme="dark"] .tabletop-primary-tabs button.is-active:not(:disabled) {
+  background: var(--primary-nav-selected-bg);
+  color: var(--primary-nav-selected-text);
+  border-color: transparent;
+  box-shadow: var(--primary-nav-shadow);
+}
+
+html:where(:not([data-ui-theme="warm"]))[data-theme="dark"] .tabs-shell .tab-button:focus-visible,
+html:where(:not([data-ui-theme="warm"]))[data-theme="dark"] .tabletop-primary-tabs button:focus-visible {
+  outline: 3px solid var(--primary-nav-focus);
+  outline-offset: 2px;
+}
+
+.tabletop-key-stats {
+  gap: 0.3rem;
+  padding: 0 0.55rem 0.45rem;
+}
+
+.tabletop-ability-modifiers,
+.tabletop-saving-throw-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0;
+  justify-content: center;
+}
+
+.tabletop-ability-modifiers {
+  margin: 0;
+  padding: 0.18rem 0.7rem 0.42rem;
+  border-top: 1px solid var(--border);
+  color: var(--text-body);
+}
+
+.tabletop-ability-modifier,
+.tabletop-saving-throw {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.22rem;
+  padding: 0 0.52rem;
+  border-right: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.tabletop-ability-modifier:first-child,
+.tabletop-saving-throw:first-child {
+  padding-left: 0;
+}
+
+.tabletop-ability-modifier:last-child,
+.tabletop-saving-throw:last-child {
+  border-right: 0;
+}
+
+.tabletop-ability-modifier__label,
+.tabletop-saving-throw__label {
+  color: var(--text-muted);
+  font-weight: 750;
+}
+
+/* 魔法物品改變的屬性在數值後寫出物品名稱（擲骰按鈕之外）；手機 3 × 2 時名稱換到數值下方整行（見下方斷點）。 */
+.tabletop-ability-modifier__source {
+  font-size: var(--fs-xs);
+}
+
+.tabletop-ability-modifier__value,
+.tabletop-saving-throw__value {
+  color: var(--accent-strong);
+  font-size: var(--fs-base);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabletop-inline-roll {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.22rem;
+  width: auto;
+  min-width: 0;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+  font: inherit;
+  line-height: inherit;
+  text-align: inherit;
+}
+
+.tabletop-inline-roll:not(:disabled) {
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--accent) 62%, transparent);
+  cursor: pointer;
+}
+
+/* 不支援 color-mix 的瀏覽器（iOS 15）：可擲骰的底線改用未混色的強調色。 */
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .tabletop-inline-roll:not(:disabled) {
+    box-shadow: inset 0 -1px 0 var(--accent);
+  }
+}
+
+.tabletop-inline-roll:disabled {
+  color: inherit;
+  cursor: default;
+  opacity: 1;
+}
+
+.tabletop-inline-roll:not(:disabled):focus-visible,
+.tabletop-dice-expression:not(:disabled):focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.tabletop-skill-value > .tabletop-inline-roll {
+  display: grid;
+  grid-template-columns: 1em minmax(0, 1fr) minmax(2.75rem, max-content);
+  align-items: center;
+  gap: 0.3rem;
+  width: 100%;
+  min-height: 44px;
+  text-align: start;
+}
+
+.tabletop-skill-value > .tabletop-inline-roll:disabled {
+  background: transparent;
+  color: var(--text-body);
+}
+
+.tabletop-key-stat .tabletop-inline-roll,
+.tabletop-death-roll {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+/* Disabled summary rolls read like the adjacent plain-text values. */
+.tabletop-key-stat dd .tabletop-inline-roll:disabled,
+.tabletop-casting-summary dd .tabletop-inline-roll:disabled {
+  display: inline;
+  min-height: 0;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+  transform: none;
+  translate: none;
+  vertical-align: baseline;
+}
+
+.tabletop-dice-expression {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-width: 0;
+  min-height: 24px;
+  margin: 0 0.08em;
+  padding: 0 0.08em;
+  border: 0;
+  border-bottom: 1px dashed var(--accent);
+  border-radius: 0;
+  background: transparent;
+  color: var(--accent-strong);
+  box-shadow: none;
+  font: inherit;
+  font-weight: 850;
+  line-height: inherit;
+  vertical-align: baseline;
+}
+
+.tabletop-dice-expression:disabled {
+  margin-inline: 0;
+  padding-inline: 0;
+  border-bottom-color: transparent;
+  color: inherit;
+  cursor: text;
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tabletop-inline-roll:not(:disabled):hover,
+  .tabletop-dice-expression:not(:disabled):hover {
+    color: var(--accent);
+  }
+}
+
+.tabletop-inline-roll--plain:not(:disabled),
+.tabletop-inline-roll--plain:not(:disabled):hover {
+  box-shadow: none;
+  color: inherit;
+}
+
+.tabletop-saving-throw-values {
+  padding-top: 0.05rem;
+}
+
+.tabletop-skills {
+  container: tabletop-skills / inline-size;
+}
+
+.tabletop-skills .tabletop-section-heading {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+
+.tabletop-skill-legend {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.tabletop-skill-values {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-top: 1px solid var(--border);
+}
+
+.tabletop-skill-value {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.15rem 0.08rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-body);
+  font-size: var(--fs-sm);
+}
+
+.tabletop-skill-value__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.tabletop-skill-value__value {
+  flex: 0 0 auto;
+  color: var(--accent-strong);
+  font-size: var(--fs-base);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.tabletop-skill-value__rank {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.tabletop-skill-value[data-skill-rank="proficient"] .tabletop-skill-value__rank {
+  color: var(--accent);
+}
+
+.tabletop-skill-value[data-skill-rank="expertise"] .tabletop-skill-value__rank {
+  color: var(--accent);
+}
+
+html[data-theme="dark"] .tabletop-skill-value[data-skill-rank="expertise"] .tabletop-skill-value__rank {
+  color: var(--accent);
+}
+
+/* 有魔法物品優勢的技能：技能名稱與「優勢」標籤同一格，放得下時標籤接在名稱右邊，放不下時換到名稱下方
+   （flex-wrap 依名稱完整寬度決定換行，名稱自己也放不下時才拆字）；等級記號與數值的位置不變。 */
+.tabletop-skill-value__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1rem 0.3rem;
+  min-width: 0;
+}
+
+
+/* 魔法物品與自訂專長給的優勢：跑團技能、豁免按鈕與先攻格的小標籤，外觀同跑團武器卡的精通標籤（角色卡改用圓框 A）。 */
+.magic-advantage-tag {
+  display: block;
+  justify-self: start;
+  width: max-content;
+  margin-top: 0.1rem;
+  padding: 0 0.45rem;
+  font-size: var(--fs-xs);
+  font-weight: 900;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+:where(html:not([data-ui-theme="warm"])) .magic-advantage-tag {
+  border: 1px solid rgba(255, 128, 42, 0.58);
+  border-radius: 999px;
+  background: rgba(255, 128, 42, 0.12);
+  color: #a44505;
+}
+
+html:where(:not([data-ui-theme="warm"]))[data-theme="dark"] .magic-advantage-tag {
+  color: #ffb27a;
+}
+
+:where(html[data-ui-theme="warm"]) .magic-advantage-tag {
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+/* 劣勢標籤（給予的檢定劣勢）：形狀同優勢標籤，顏色用危險色系，和優勢分得出來。 */
+.magic-advantage-tag.roll-disadvantage-tag {
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--danger);
+}
+
+/* 屬性檢定、死亡豁免的標籤：接在名稱後面、同一行。 */
+.tabletop-ability-modifier .magic-advantage-tag,
+.tabletop-death-saves .magic-advantage-tag {
+  display: inline-block;
+  align-self: center;
+  margin: 0 0.25rem;
+  vertical-align: middle;
+}
+
+/* 跑團提示行尾的來源（「矮人（種族）、元素專精（專長）」）。 */
+.tabletop-effect-source {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+
+/* 速度格第二行：游泳、攀爬、飛行（魔法物品與給予）。 */
+.tabletop-speed-extra {
+  display: block;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.tabletop-skill-value__name .magic-advantage-tag {
+  margin-top: 0;
+}
+
+/* 豁免（自訂專長給的優勢）：標籤接在屬性名稱後面，和數值同一行。 */
+.tabletop-saving-throw .magic-advantage-tag {
+  display: inline-block;
+  align-self: center;
+  margin: 0;
+}
+
+/* 先攻格放在數值右邊：上下排會讓整排關鍵數值卡片長高。 */
+.tabletop-key-stat dd .magic-advantage-tag {
+  display: inline-block;
+  margin: 0 0 0 0.25rem;
+  vertical-align: 0.1em;
+}
+
+.tabletop-skill-value > .tabletop-inline-roll:not(:disabled):active {
+  background: var(--accent-soft);
+}
+
+@container tabletop-skills (min-width: 18.75rem) {
+  .tabletop-skill-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tabletop-skill-value { padding-inline: 0.5rem; }
+  .tabletop-skill-value:nth-child(odd) { padding-inline-start: 0.08rem; border-right: 1px solid var(--border); }
+  .tabletop-skill-value:nth-child(even) { padding-inline-end: 0.08rem; }
+}
+
+@container tabletop-skills (min-width: 22rem) {
+  .tabletop-skill-values { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tabletop-skill-value:nth-child(n) { padding-inline: 0.5rem; border-right: 1px solid var(--border); }
+  .tabletop-skill-value:nth-child(3n + 1) { padding-inline-start: 0.08rem; }
+  .tabletop-skill-value:nth-child(3n) { padding-inline-end: 0.08rem; border-right: 0; }
+}
+
+/* 不支援 container query 的瀏覽器（iOS 15）：技能區的內寬是視窗寬減 52.4px，上面兩個門檻換算成視窗寬。 */
+@supports not (container-type: inline-size) {
+  @media (min-width: 352.4px) {
+    .tabletop-skill-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tabletop-skill-value { padding-inline: 0.5rem; }
+    .tabletop-skill-value:nth-child(odd) { padding-inline-start: 0.08rem; border-right: 1px solid var(--border); }
+    .tabletop-skill-value:nth-child(even) { padding-inline-end: 0.08rem; }
+  }
+
+  @media (min-width: 404.4px) {
+    .tabletop-skill-values { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .tabletop-skill-value:nth-child(n) { padding-inline: 0.5rem; border-right: 1px solid var(--border); }
+    .tabletop-skill-value:nth-child(3n + 1) { padding-inline-start: 0.08rem; }
+    .tabletop-skill-value:nth-child(3n) { padding-inline-end: 0.08rem; border-right: 0; }
+  }
+}
+
+.tabletop-defense-summary__list {
+  display: grid;
+}
+
+.tabletop-defense-summary__item {
+  margin: 0;
+  padding: 0.48rem 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  color: var(--text-body);
+  line-height: 1.45;
+}
+
+.tabletop-condition-warning {
+  padding: 0.08em 0.24em;
+  border-radius: 0.2em;
+  background: var(--warning-soft);
+  color: var(--warning);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+@media (min-width: 720px) {
+  .tabletop-defense-summary__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.25rem;
+  }
+}
+
+/* 總覽與技能頁的提示分組（tabletop-mode.js 的 renderHintGroups）：狀態警告、防禦、能力提醒，
+   標題左邊一條色線（同跑團已選法術的組標題）；防禦、能力提醒可以收合，收合時標題接各行標題的摘要。 */
+.tabletop-hint-alerts + .tabletop-hint-group,
+.tabletop-hint-group + .tabletop-hint-group {
+  margin-top: 0.45rem;
+}
+
+.tabletop-hint-group__heading {
+  margin: 0;
+  padding-left: 0.42rem;
+  border-left: 2px solid var(--accent);
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+
+.tabletop-hint-group--warning .tabletop-hint-group__heading {
+  border-left-color: var(--warning);
+  color: var(--warning);
+}
+
+button.tabletop-hint-group__toggle {
+  display: flex;
+  width: 100%;
+  min-height: 2rem;
+  gap: 0.35rem;
+}
+
+.tabletop-hint-group__toggle > .spell-overview-arrow::before {
+  content: "▸";
+}
+
+.tabletop-hint-group__static {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  font-weight: 800;
+}
+
+.tabletop-hint-group__name {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.tabletop-hint-group__count {
+  flex: 0 0 auto;
+  min-width: 1.35em;
+  padding: 0 0.35em;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.tabletop-hint-group--warning .tabletop-hint-group__count {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.tabletop-hint-group__preview {
+  flex: 1 1 auto;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[aria-expanded="true"] > .tabletop-hint-group__preview {
+  display: none;
+}
+
+/* 合併行（抗性、免疫、狀態免疫、感官、專注）：整行是按鈕，按了在下面展開來源。外框與字級沿用 .tabletop-defense-summary__item。 */
+button.tabletop-hint-row__toggle {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.tabletop-hint-row__toggle:hover,
+button.tabletop-hint-row__toggle:active {
+  background: transparent;
+  color: var(--accent-strong);
+  box-shadow: none;
+  transform: none;
+  translate: none;
+}
+
+button.tabletop-hint-row__toggle:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+.tabletop-hint-row__toggle .info-icon {
+  margin-left: 0.3em;
+  color: var(--text-muted);
+  font-size: 0.85em;
+}
+
+.tabletop-hint-sources {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.1rem 0.6rem;
+  margin: 0.3rem 0 0 0.9rem;
+  padding-left: 0.55rem;
+  border-left: 2px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+.tabletop-hint-sources dt {
+  color: var(--text-body);
+  font-weight: 700;
+}
+
+.tabletop-hint-sources dd {
+  margin: 0;
+}
+
+.tabletop-key-stat {
+  display: grid;
+  align-content: center;
+  min-height: 3.25rem;
+  padding: 0.32rem 0.12rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+.tabletop-key-stat dt {
+  font-size: clamp(0.65rem, 2.8vw, var(--fs-xs));
+  line-height: 1.15;
+}
+
+.tabletop-key-stat dd {
+  margin-top: 0.1rem;
+  font-size: var(--fs-base);
+}
+
+.tabletop-section {
+  padding: 0.65rem 0.7rem;
+}
+
+.tabletop-section-heading {
+  gap: 0.4rem;
+  margin-bottom: 0.45rem;
+}
+
+.tabletop-section-heading h2,
+.tabletop-section-heading h3 {
+  font-size: var(--fs-base);
+  line-height: 1.3;
+}
+
+.tabletop-section-heading__actions {
+  gap: 0.3rem;
+}
+
+.tabletop-undo,
+.tabletop-condition-manage,
+.tabletop-death-reset {
+  min-height: 36px;
+  padding: 0.32rem 0.52rem;
+  border-color: var(--border);
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--fs-xs);
+}
+
+.tabletop-hp-readout {
+  grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 0.42fr);
+  gap: 0.4rem;
+  padding-bottom: 0.45rem;
+}
+
+@media (min-width: 720px) {
+  .tabletop-hp-readout {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+    padding-bottom: 0;
+  }
+}
+
+.tabletop-hp-primary,
+.tabletop-hp-temporary {
+  min-height: 3.8rem;
+  padding: 0.45rem 0.62rem;
+  border-radius: var(--radius-sm);
+}
+
+.tabletop-hp-label,
+.tabletop-hp-temporary span {
+  font-size: var(--fs-xs);
+}
+
+.tabletop-hp-primary strong {
+  font-size: clamp(1.55rem, 7vw, 2rem);
+}
+
+.tabletop-hp-temporary strong {
+  font-size: 1.4rem;
+}
+
+.tabletop-life-form,
+.tabletop-temporary-hp-form {
+  padding: 0.45rem 0 0;
+}
+
+@media (min-width: 720px) {
+  .tabletop-life-form {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+.tabletop-life-form > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.tabletop-temporary-hp-form > label {
+  margin-bottom: 0.28rem;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+.tabletop-life-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.tabletop-life-actions {
+  /* 每個按鈕有約 44px 時才和點數欄共用一列。 */
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex: 3 1 9rem;
+  min-width: 0;
+  gap: 0.35rem;
+}
+
+.tabletop-life-controls input,
+.tabletop-life-controls button,
+.tabletop-temporary-hp-controls input,
+.tabletop-temporary-hp-controls button {
+  min-height: 42px;
+}
+
+.tabletop-life-controls input {
+  flex: 1 1 4rem;
+  min-width: 0;
+  width: 0;
+}
+
+.tabletop-life-controls button {
+  padding-inline: 0.125rem;
+  box-shadow: none;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.tabletop-temporary-hp-controls {
+  grid-template-columns: minmax(5rem, 0.65fr) minmax(0, 1fr);
+  gap: 0.35rem;
+}
+
+.tabletop-field-help,
+.tabletop-field-error,
+.tabletop-live-status,
+.tabletop-condition-empty {
+  margin-top: 0.28rem;
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+}
+
+.tabletop-life-form .tabletop-field-error:empty,
+.tabletop-temporary-hp-form .tabletop-field-error:empty,
+.tabletop-live-status:empty {
+  display: none;
+}
+
+.tabletop-live-status {
+  min-height: 0;
+  padding: 0.35rem 0.5rem;
+}
+
+.tabletop-concentration {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.42rem 0.55rem;
+  border-left-width: 3px;
+  border-radius: var(--radius-sm);
+}
+
+.tabletop-concentration .tabletop-eyebrow {
+  display: none;
+}
+
+.tabletop-concentration__detail {
+  min-height: 30px;
+}
+
+.tabletop-concentration__detail span {
+  font-size: var(--fs-base);
+}
+
+.tabletop-concentration p {
+  margin-top: 0.1rem;
+  font-size: var(--fs-xs);
+  line-height: 1.3;
+}
+
+.tabletop-concentration__stop,
+.tabletop-compact-button {
+  min-height: 38px;
+  padding: 0.35rem 0.55rem;
+  box-shadow: none;
+  font-size: var(--fs-xs);
+}
+
+.tabletop-concentration__stop {
+  width: auto;
+}
+
+.tabletop-conditions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+.tabletop-conditions .tabletop-section-heading {
+  display: contents;
+}
+
+.tabletop-conditions .tabletop-section-heading h2 {
+  grid-column: 1;
+  grid-row: 1;
+  white-space: nowrap;
+}
+
+.tabletop-conditions .tabletop-condition-manage {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.tabletop-active-conditions {
+  grid-column: 2;
+  grid-row: 1;
+  gap: 0.3rem;
+}
+
+.tabletop-condition-empty {
+  margin: 0;
+}
+
+/* 昏迷時掉落的手持物（tabletop-mode.js 的 renderDroppedHands）：狀態列下方一整列，醒來後有「撿回」「不用了」。 */
+.tabletop-dropped-hands {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.5rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
+}
+
+.tabletop-dropped-hands__text {
+  min-width: 0;
+  margin: 0;
+  line-height: 1.35;
+}
+
+.tabletop-dropped-hands__actions {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.tabletop-dropped-hands__actions button {
+  width: auto;
+  min-height: 36px;
+  padding: 0.32rem 0.6rem;
+  font-size: var(--fs-xs);
+}
+
+.tabletop-condition-tag {
+  min-height: 36px;
+  padding: 0.3rem 0.55rem;
+  border-left-width: 2px;
+  box-shadow: inset 2px 0 0 var(--accent);
+  font-size: var(--fs-xs);
+}
+
+.tabletop-condition-detail {
+  padding: 0.7rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--text-body);
+  line-height: 1.5;
+}
+
+.tabletop-condition-detail .condition-display-card {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.tabletop-death-saves {
+  margin: 0.45rem 0.55rem;
+  padding: 0.65rem;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-md);
+}
+
+.tabletop-death-saves .tabletop-section-heading {
+  margin-bottom: 0.4rem;
+}
+
+.tabletop-death-grid {
+  gap: 0.35rem;
+}
+
+.tabletop-death-row {
+  gap: 0.5rem;
+}
+
+.tabletop-death-slots {
+  gap: 0.3rem;
+}
+
+.tabletop-death-slots button {
+  flex-basis: 40px;
+  width: 40px;
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.tabletop-death-stable {
+  width: auto;
+  min-height: 38px;
+  margin-top: 0.45rem;
+  padding: 0.35rem 0.75rem;
+  box-shadow: none;
+}
+
+.tabletop-panel-intro {
+  padding: 0 0.7rem;
+  border: 0;
+}
+
+.tabletop-panel-intro > .tabletop-eyebrow,
+.tabletop-panel-intro > h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.tabletop-panel-notice {
+  margin: 0.45rem 0;
+  padding-left: 0.5rem;
+  border-left: 2px solid var(--accent);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+}
+
+.tabletop-section-note {
+  font-size: 0.68rem;
+}
+
+.tabletop-empty-state {
+  padding: 0.6rem 0.7rem;
+  border-left-width: 2px;
+  font-size: var(--fs-sm);
+}
+
+#tabletop-spells-empty {
+  margin: 0 0.7rem 0.55rem;
+}
+
+.tabletop-inline-empty {
+  padding: 0.45rem 0;
+  font-size: var(--fs-xs);
+}
+
+.tabletop-weapon-row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.45rem;
+  padding: 0.48rem 0;
+}
+
+.tabletop-weapon-row__heading {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0.15rem;
+  font-size: var(--fs-sm);
+}
+
+.tabletop-weapon-fields {
+  grid-template-columns: minmax(0, 1.35fr) minmax(2.8rem, 0.42fr) minmax(4.2rem, 0.72fr);
+  gap: 0.25rem 0.45rem;
+  margin: 0;
+}
+
+.tabletop-weapon-field:nth-child(4) {
+  grid-column: 1 / -1;
+}
+
+.tabletop-weapon-field dt {
+  font-size: 0.66rem;
+  line-height: 1.15;
+}
+
+.tabletop-weapon-field dd {
+  margin-top: 0.05rem;
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+}
+
+.tabletop-source-tag {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 750;
+}
+
+.tabletop-action-browser .tabletop-section-heading {
+  margin-bottom: 0.35rem;
+}
+
+.tabletop-action-manage {
+  width: auto;
+  min-width: 3.25rem;
+  min-height: 40px;
+  margin: 0;
+  padding: 0.35rem 0.55rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent-strong);
+  box-shadow: none;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+}
+
+.tabletop-action-manage:focus-visible,
+.tabletop-action-manager button:focus-visible,
+.tabletop-action-manager input:focus-visible,
+.tabletop-action-editor input:focus-visible,
+.tabletop-action-editor select:focus-visible,
+.tabletop-action-editor textarea:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.app-dialog[data-variant="action-manager"] .app-dialog__surface,
+.app-dialog[data-variant="action-editor"] .app-dialog__surface {
+  width: min(100%, 42rem);
+}
+
+.tabletop-action-manager,
+.tabletop-action-editor {
+  min-width: 0;
+}
+
+.tabletop-action-manager__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabletop-action-manager__summary {
+  flex: 1 1 15rem;
+  color: var(--text-muted) !important;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+
+.tabletop-action-manager__toolbar-actions,
+.tabletop-action-manager__row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.tabletop-action-manager__toolbar-actions .tabletop-compact-button,
+.tabletop-action-manager__row-actions .tabletop-compact-button {
+  min-height: 40px;
+  padding: 0.35rem 0.55rem;
+}
+
+.tabletop-action-manager__add {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
+.tabletop-action-manager__list {
+  display: grid;
+}
+
+.tabletop-action-manager__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.75rem;
+  min-width: 0;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabletop-action-manager__row:last-child {
+  border-bottom: 0;
+}
+
+.tabletop-action-manager__visibility {
+  display: flex;
+  flex: 1 1 12rem;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.tabletop-action-manager__visibility input {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.tabletop-action-manager__copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.tabletop-action-manager__copy strong {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.tabletop-action-manager__row-actions {
+  flex: 0 0 auto;
+}
+
+.tabletop-action-manager__row-actions .tabletop-danger-button {
+  color: var(--danger);
+}
+
+.tabletop-action-editor {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.tabletop-action-editor__source {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 750;
+}
+
+.tabletop-action-editor__field {
+  display: grid;
+  gap: 0.32rem;
+  margin: 0;
+  color: var(--text-body);
+  font-size: var(--fs-sm);
+  font-weight: 750;
+}
+
+.tabletop-action-editor__field input,
+.tabletop-action-editor__field select,
+.tabletop-action-editor__field textarea {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+}
+
+.tabletop-action-editor__field textarea {
+  min-height: 8rem;
+  resize: vertical;
+}
+
+.tabletop-action-editor__error {
+  min-height: 1.3em;
+  color: var(--danger) !important;
+  font-size: var(--fs-sm);
+  font-weight: 750;
+}
+
+.tabletop-custom-spell-editor {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tabletop-custom-spell-wide {
+  grid-column: 1 / -1;
+}
+
+.tabletop-custom-spell-group,
+.tabletop-custom-spell-components {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.tabletop-custom-spell-components {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tabletop-custom-spell-component-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  min-width: 0;
+}
+
+.tabletop-custom-spell-component-options .tabletop-custom-spell-check {
+  flex: 0 0 auto;
+  width: auto;
+  white-space: nowrap;
+}
+
+.tabletop-custom-spell-components legend {
+  margin-bottom: 0.32rem;
+  font-size: var(--fs-sm);
+  font-weight: 750;
+}
+
+.tabletop-custom-spell-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.tabletop-custom-spell-check input {
+  width: auto;
+  margin: 0;
+}
+
+.tabletop-custom-spell-meta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.4rem 1rem;
+  margin: 0;
+}
+
+.tabletop-custom-spell-meta dt { font-weight: 750; }
+.tabletop-custom-spell-meta dd { margin: 0; overflow-wrap: anywhere; }
+.tabletop-custom-spell-description { padding-left: 1.4em; overflow-wrap: anywhere; }
+.tabletop-custom-spell-description li + li { margin-top: 0.4rem; }
+.tabletop-custom-spell-editor [hidden] { display: none; }
+
+/* 自創法術編輯視窗的職業清單（user-content 的內容庫欄位 classes）：桌機 4 欄、窄螢幕 2 欄；沒勾時整框標紅。 */
+.tabletop-custom-spell-classes {
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+.tabletop-custom-spell-classes legend {
+  padding: 0 0.25rem;
+  font-size: var(--fs-sm);
+  font-weight: 750;
+}
+
+.tabletop-custom-spell-classes[aria-invalid="true"] {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
+}
+
+.tabletop-custom-spell-classes__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 0.75rem;
+}
+
+.tabletop-custom-spell-classes__grid .tabletop-custom-spell-check {
+  min-height: 40px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tabletop-custom-spell-classes__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+}
+
+.tabletop-custom-spell-classes__hint {
+  margin: 0.4rem 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+@media (max-width: 480px) {
+  .tabletop-custom-spell-editor { grid-template-columns: minmax(0, 1fr); }
+  .tabletop-custom-spell-classes__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.tabletop-action-options__empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.55rem 0.1rem;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+
+.tabletop-action-tabs {
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  margin: 0 0 0.4rem;
+}
+
+.tabletop-action-panel {
+  padding-top: 0;
+}
+
+.tabletop-action-context {
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 0;
+  padding: 0.28rem 0.1rem 0.4rem;
+}
+
+.tabletop-action-context > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.4rem;
+}
+
+.tabletop-action-context span {
+  font-size: var(--fs-xs);
+  line-height: 1.3;
+}
+
+.tabletop-action-layout {
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+}
+
+.tabletop-action-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.tabletop-spell-detail__source {
+  color: var(--accent-strong) !important;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+
+/* Basic actions share the same grid as character abilities. */
+.tabletop-basic-options {
+  display: contents;
+}
+
+.tabletop-basic-options[hidden] {
+  display: none;
+}
+
+.tabletop-action-options {
+  position: relative;
+  min-width: 0;
+}
+
+.tabletop-action-ghost {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.tabletop-basic-toggle {
+  display: block;
+  border-style: dashed;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+
+.tabletop-basic-toggle__icon {
+  font: inherit;
+}
+
+.tabletop-action-option {
+  align-content: center;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.08rem;
+  min-height: 46px;
+  padding: 0.38rem 0.5rem;
+  box-shadow: none;
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+.tabletop-action-option.is-selected {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* 魔法物品能力的剩餘次數接在物品名稱後；次數不夠時按鈕變灰，仍可點開看說明。 */
+.tabletop-action-option__count {
+  margin-left: 0.35em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabletop-action-option.is-depleted:not(.is-selected) {
+  border-color: var(--border);
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+}
+
+.tabletop-action-description {
+  min-height: 0;
+  padding: 0.55rem 0.65rem;
+  border-left-width: 2px;
+}
+
+.tabletop-action-description__heading {
+  gap: 0.35rem;
+  margin-bottom: 0.35rem;
+}
+
+.tabletop-action-description__heading strong {
+  font-size: var(--fs-base);
+}
+
+.tabletop-action-description__copy {
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.tabletop-action-resource-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 0.8rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border);
+}
+
+.tabletop-action-resource-status {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.tabletop-action-resource-use {
+  min-width: 8.25rem;
+  min-height: 46px;
+  margin: 0;
+  padding: 0.55rem 0.9rem;
+  border-color: transparent;
+  background: var(--accent-gradient);
+  color: var(--on-accent);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease;
+}
+
+:where(html:not([data-ui-theme="warm"])) .tabletop-action-resource-use {
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--accent-strong) 22%, transparent);
+}
+
+:where(html[data-ui-theme="warm"]) .tabletop-action-resource-use {
+  box-shadow: var(--shadow-soft);
+}
+
+.tabletop-action-resource-use:not(:disabled):hover {
+  border-color: transparent;
+  background: var(--accent-gradient);
+  color: var(--on-accent);
+  transform: translateY(-1px);
+}
+
+:where(html:not([data-ui-theme="warm"])) .tabletop-action-resource-use:not(:disabled):hover {
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--accent-strong) 28%, transparent);
+}
+
+:where(html[data-ui-theme="warm"]) .tabletop-action-resource-use:not(:disabled):hover {
+  box-shadow: var(--shadow-soft);
+}
+
+.tabletop-action-resource-use:not(:disabled):active {
+  transform: translateY(0);
+}
+
+:where(html:not([data-ui-theme="warm"])) .tabletop-action-resource-use:not(:disabled):active {
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--accent-strong) 20%, transparent);
+}
+
+:where(html[data-ui-theme="warm"]) .tabletop-action-resource-use:not(:disabled):active {
+  box-shadow: var(--shadow-soft);
+}
+
+.tabletop-action-resource-use:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.tabletop-action-resource-use:disabled {
+  border-color: var(--border);
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+@media (max-width: 520px) {
+  .tabletop-action-resource-control {
+    grid-template-columns: 1fr;
+    gap: 0.45rem;
+  }
+
+  .tabletop-action-resource-use {
+    width: 100%;
+  }
+}
+
+.tabletop-casting-summary {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.tabletop-casting-summary__item {
+  min-height: 3.2rem;
+  padding: 0.35rem 0.2rem;
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--accent);
+  background: var(--surface-soft);
+  text-align: center;
+}
+
+.tabletop-casting-summary dt {
+  font-size: 0.66rem;
+  line-height: 1.15;
+}
+
+.tabletop-casting-summary dd {
+  margin-top: 0.08rem;
+  font-size: var(--fs-base);
+}
+
+/* 兼職（C6）：照施法屬性分組（tabletop-spells.js 的 renderMulticlassCastingSummary，12-02 手機排版定案）：
+   一組一張「智力｜豁免 DC 17・命中 +9」，下面一行是用這個屬性的職業；手機一欄，寬的時候並排；還沒選施法屬性的另一行。 */
+.tabletop-casting-summary.tabletop-casting-summary--groups {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+.tabletop-casting-summary--groups .tabletop-casting-summary__item {
+  min-height: 0;
+  padding: 0.4rem 0.55rem;
+  text-align: left;
+}
+.tabletop-casting-summary--groups dt {
+  font-size: var(--fs-sm);
+}
+.tabletop-casting-summary--groups dd.tabletop-casting-summary__classes,
+.tabletop-casting-summary--groups .tabletop-casting-summary__item--missing dd {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.tabletop-resource-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3.35rem;
+  padding: 0.42rem 0;
+}
+
+.tabletop-resource-row h4 {
+  font-size: var(--fs-sm);
+}
+
+.tabletop-resource-row p {
+  margin-top: 0.08rem;
+  font-size: 0.68rem;
+  line-height: 1.25;
+}
+
+.tabletop-resource-row__controls,
+.tabletop-resource-checks,
+.tabletop-resource-stepper {
+  gap: 0.25rem;
+}
+
+.tabletop-resource-row__controls {
+  width: auto;
+  justify-content: flex-end;
+}
+
+.tabletop-resource-inline-checks {
+  padding: 0.35rem 0;
+}
+
+/* 「英雄激勵 ⓘ」整段是一顆按鈕：上下用負邊距把可點範圍撐到整列高，列高不變。 */
+.tabletop-resource-help {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  margin: -0.35rem 0;
+  padding: 0.35rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tabletop-resource-help:hover,
+.tabletop-resource-help:focus-visible {
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  color: var(--accent-strong);
+}
+
+.tabletop-resource-help:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+#skillPopup .skill-popup-paragraph {
+  margin: 0;
+}
+
+#skillPopup .skill-popup-paragraph + .skill-popup-paragraph {
+  margin-top: 0.7rem;
+}
+
+.tabletop-rest-heading,
+.tabletop-rest-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tabletop-rest-actions {
+  margin-left: auto;
+}
+
+.tabletop-rest-actions button {
+  min-height: 44px;
+}
+
+#tabletop-panel-resources .tabletop-rest-row > .tabletop-resource-row__copy {
+  grid-column: 1 / -1;
+}
+
+.tabletop-rest-dialog {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.tabletop-rest-dialog p,
+.tabletop-rest-summary {
+  margin: 0;
+}
+
+.tabletop-rest-summary {
+  padding-left: 1.4em;
+}
+
+.tabletop-rest-choice {
+  min-width: 0;
+  display: grid;
+  gap: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem;
+}
+
+.tabletop-rest-choice legend {
+  font-weight: 700;
+}
+
+.tabletop-rest-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.tabletop-rest-check input {
+  flex: 0 0 auto;
+}
+
+.tabletop-rest-choice select {
+  width: 100%;
+  min-width: 0;
+}
+
+/* 休息後改選的選項：名稱與說明整塊是一個點擊範圍，說明緊接在名稱下面、對齊名稱的文字（不是勾選框），小一號灰字；
+   有說明時不靠 min-height 撐高，選項之間的距離是 fieldset 的 gap。 */
+.tabletop-rest-option {
+  align-items: flex-start;
+  margin: 0;
+}
+
+.tabletop-rest-option input {
+  margin-top: 0.3em;
+}
+
+.tabletop-rest-option--detail {
+  min-height: 0;
+}
+
+.tabletop-rest-option__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tabletop-rest-option--detail .tabletop-rest-option__text {
+  padding-block: 0.1rem;
+}
+
+.tabletop-rest-option:not(.tabletop-rest-option--detail) {
+  align-items: center;
+}
+
+.tabletop-rest-option:not(.tabletop-rest-option--detail) input {
+  margin-top: 0;
+}
+
+.tabletop-rest-option-detail {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.tabletop-rest-hit-dice-status {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.tabletop-rest-hit-dice-status dt {
+  font-size: var(--fs-sm);
+}
+
+.tabletop-rest-hit-dice-status dd {
+  margin: 0.35rem 0 0;
+  font-weight: 700;
+}
+
+/* 兩個以上職業時選這次擲哪一種生命骰（C4）。 */
+.tabletop-rest-hit-dice-picker {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.9rem;
+}
+
+.tabletop-rest-hit-dice-picker__heading {
+  margin: 0;
+  font-weight: 700;
+}
+
+.tabletop-rest-hit-dice-picker__options {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.tabletop-rest-hit-dice-picker__option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.tabletop-rest-hit-dice-picker__option:has(input:disabled) {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.tabletop-rest-hit-dice-picker__note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.app-dialog[data-variant="rest-hit-dice"] .app-dialog__actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.app-dialog[data-variant="rest-hit-dice"] .app-dialog__actions button {
+  min-width: 0;
+  padding-inline: 0.5rem;
+}
+
+.tabletop-resource-check {
+  min-width: 30px;
+  min-height: 30px;
+}
+
+.tabletop-resource-toggle {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0.25rem 0.5rem;
+  font-size: var(--fs-xs);
+}
+
+.tabletop-resource-stepper button,
+.tabletop-custom-resource__stepper button {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0.32rem 0.5rem;
+  box-shadow: none;
+}
+
+.tabletop-resource-stepper output {
+  min-width: 3.7rem;
+  font-size: var(--fs-base);
+}
+
+.tabletop-resource-stepper__value {
+  width: 4.25rem;
+  min-height: 40px;
+}
+
+.tabletop-spell-level {
+  padding: 0.55rem 0;
+}
+
+.tabletop-spell-level h4 {
+  margin-bottom: 0.35rem;
+  padding-left: 0.42rem;
+  border-left-width: 2px;
+  font-size: var(--fs-sm);
+}
+
+.tabletop-spell-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.tabletop-spell-button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: start;
+  justify-items: start;
+  gap: 0.12rem 0.35rem;
+  min-height: 50px;
+  padding: 0.38rem 0.5rem;
+  box-shadow: none;
+}
+
+.tabletop-spell-button__timing {
+  display: grid;
+  justify-items: end;
+  align-content: start;
+  gap: 0.15rem;
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--accent-strong);
+  font-size: var(--fs-xs);
+  font-weight: 750;
+  line-height: 1.35;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tabletop-spell-button__names {
+  gap: 0;
+}
+
+.tabletop-spell-button__names strong {
+  font-size: var(--fs-sm);
+  line-height: 1.25;
+}
+
+.tabletop-spell-button__names > span {
+  font-size: 0.68rem;
+  line-height: 1.2;
+}
+
+.tabletop-spell-button--custom {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.tabletop-spell-button--custom .tabletop-spell-button__timing {
+  justify-self: end;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.tabletop-spell-button--custom .tabletop-spell-button__names {
+  overflow-wrap: anywhere;
+}
+
+.tabletop-custom-resource-form {
+  gap: 0.45rem;
+  margin-bottom: 0.55rem;
+  padding: 0.6rem;
+}
+
+.tabletop-custom-resource-form input {
+  min-height: 40px;
+}
+
+.tabletop-custom-resource-numbers {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.tabletop-form-actions {
+  gap: 0.35rem;
+}
+
+.tabletop-form-actions button {
+  min-width: 6rem;
+  min-height: 40px;
+}
+
+.tabletop-custom-resource {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem 0.5rem;
+  padding: 0.58rem 0;
+}
+
+.tabletop-custom-resource__heading,
+.tabletop-custom-resource__stepper {
+  grid-column: 1 / -1;
+}
+
+.tabletop-custom-resource__heading {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.tabletop-custom-resource h4 {
+  font-size: var(--fs-sm);
+}
+
+.tabletop-custom-resource p {
+  margin-top: 0.08rem;
+  font-size: 0.68rem;
+  line-height: 1.25;
+}
+
+.tabletop-custom-resource__total {
+  font-size: var(--fs-base);
+}
+
+.tabletop-custom-resource__stepper,
+.tabletop-custom-resource__actions,
+.tabletop-custom-resource__exact {
+  gap: 0.3rem;
+  margin-top: 0;
+}
+
+.tabletop-custom-resource__stepper button:not(.tabletop-compact-button) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.tabletop-custom-resource__stepper .tabletop-compact-button,
+.tabletop-custom-resource__exact button,
+.tabletop-custom-resource__actions button {
+  min-height: 36px;
+  padding: 0.28rem 0.5rem;
+  background: transparent;
+  box-shadow: none;
+}
+
+.tabletop-custom-resource__exact {
+  grid-column: 1;
+}
+
+.tabletop-custom-resource__exact input {
+  flex: 0 0 4.75rem;
+  width: 4.75rem;
+  min-height: 36px;
+}
+
+.tabletop-custom-resource__actions {
+  grid-column: 2;
+  justify-content: flex-end;
+}
+
+.tabletop-custom-resource__actions .tabletop-danger-button {
+  color: var(--danger);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tabletop-resource-toggle:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .tabletop-spell-card:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .tabletop-spell-card > .tabletop-spell-button:hover {
+    /* The card owns the hover background, including its source and use controls. */
+    background: transparent;
+  }
+}
+
+@media (max-width: 379px) {
+  .tabletop-cast-summary__row {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
+
+  .feature-choice-card__invocation-pick {
+    grid-template-columns: 1fr;
+  }
+
+  .invocation-target-select {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+@media (min-width: 360px) {
+  .tabletop-action-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+}
+
+@media (min-width: 620px) {
+  .tabletop-spell-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  #tabletop-built-in-resources {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 0.85rem;
+  }
+}
+
+@media (min-width: 720px) {
+
+  .tabletop-action-options {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+}
+/* 手機：六大屬性與六項豁免固定 3 × 2 */
+@media (max-width: 619px) {
+  .tabletop-ability-modifiers,
+  .tabletop-saving-throw-values {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.15rem 0;
+  }
+
+  .tabletop-ability-modifier,
+  .tabletop-saving-throw {
+    min-width: 0;
+    justify-content: center;
+    padding: 0 0.35rem;
+  }
+
+  .tabletop-ability-modifier:nth-child(3n),
+  .tabletop-saving-throw:nth-child(3n) {
+    border-right: 0;
+  }
+
+  .tabletop-ability-modifier--magic {
+    flex-wrap: wrap;
+    align-content: flex-start;
+  }
+
+  .tabletop-ability-modifier__source {
+    flex-basis: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+    line-height: 1.3;
+  }
+}
+@media (max-width: 380px) {
+  .tabletop-summary {
+    padding-left: 0.8rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .tabletop-primary-tabs,
+  .tabletop-action-tabs {
+    margin-inline: 0.4rem;
+  }
+
+  .tabletop-primary-tabs button,
+  .tabletop-action-tabs button {
+    font-size: var(--fs-xs);
+  }
+
+  .tabletop-conditions {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .tabletop-conditions .tabletop-condition-manage {
+    grid-column: 2;
+  }
+
+  .tabletop-active-conditions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .tabletop-weapon-row {
+    grid-template-columns: 1fr;
+  }
+
+  .tabletop-weapon-row__heading {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .tabletop-custom-resource__exact,
+  .tabletop-custom-resource__actions {
+    grid-column: 1 / -1;
+  }
+
+  .tabletop-custom-resource__actions {
+    justify-content: flex-start;
+  }
+
+  .tabletop-resource-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .tabletop-resource-row__controls {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+/* 跑團 HP 數字動畫（tabletop-mode.js 的 renderHpNumber）：原本的數字元素立刻是新值、動畫期間視覺隱藏，
+   看得到的是 aria-hidden 的數字層；受傷帶危險色、增加帶成功色，數完後淡回原色。 */
+.tabletop-hp-value--tweening {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.tabletop-hp-tween[hidden] {
+  display: none !important;
+}
+
+.tabletop-hp-tween {
+  transition: color 450ms ease-out;
+}
+
+.tabletop-hp-tween.tabletop-hp-tween--down {
+  color: var(--danger);
+  transition: none;
+}
+
+.tabletop-hp-tween.tabletop-hp-tween--up {
+  color: var(--success);
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabletop-hp-tween {
+    transition: none;
+  }
+}
+
+/* 魔力泉湧的轉換視窗（tabletop-actions.js 的 openFontOfMagic）：上方剩餘點數與三行說明，下方兩區，一環一列。 */
+.tabletop-font-of-magic {
+  display: grid;
+  gap: 14px;
+}
+
+.tabletop-font-of-magic__points {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+  font-weight: 700;
+}
+
+.tabletop-font-of-magic__points b {
+  color: var(--accent-strong);
+  font-size: 1.4rem;
+}
+
+.tabletop-font-of-magic__points small,
+.tabletop-font-of-magic__intro {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+
+.tabletop-font-of-magic__intro {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 1.2em;
+  line-height: 1.5;
+}
+
+.tabletop-font-of-magic__section {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.tabletop-font-of-magic__section h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 2px;
+  font-size: 1rem;
+}
+
+.tabletop-font-of-magic__action {
+  padding: 0 8px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent-strong);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.tabletop-font-of-magic__row {
+  display: grid;
+  grid-template-columns: 2.6em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+
+.tabletop-font-of-magic__ring {
+  font-weight: 700;
+}
+
+.tabletop-font-of-magic__main {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.tabletop-font-of-magic__main span {
+  overflow-wrap: anywhere;
+}
+
+.tabletop-font-of-magic__main small {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.tabletop-font-of-magic__main small strong {
+  color: var(--text);
+}
+
+.tabletop-font-of-magic__row.is-disabled .tabletop-font-of-magic__ring,
+.tabletop-font-of-magic__row.is-disabled .tabletop-font-of-magic__main span {
+  color: var(--text-muted);
+}
+
+.tabletop-font-of-magic__main .tabletop-font-of-magic__reason {
+  color: var(--danger);
+}
+
+.tabletop-font-of-magic__main .tabletop-font-of-magic__warning {
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.tabletop-font-of-magic__button {
+  min-width: 4.5em;
+}
+
+.tabletop-font-of-magic__note {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.tabletop-font-of-magic__status {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--success);
+  background: var(--surface-soft);
+  font-size: var(--fs-sm);
+}
+
+.tabletop-font-of-magic__status.is-error {
+  border-left-color: var(--danger);
+}
+
+/* 魔力泉湧的轉換確認視窗：前兩行是變化；會浪費點數時空一行接整段警示色。 */
+.tabletop-font-of-magic-confirm p {
+  margin: 0;
+}
+
+.tabletop-font-of-magic-confirm__warning {
+  margin-top: 1em;
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.tabletop-font-of-magic-confirm__warning ul {
+  margin: 2px 0;
+  padding-left: 1.4em;
+}

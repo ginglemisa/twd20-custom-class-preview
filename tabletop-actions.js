@@ -1,0 +1,2730 @@
+(function attachTabletopActions(globalScope) {
+  "use strict";
+
+  const MODE_PREFERENCE_KEY = "dnd.tabletopActionMode.v1";
+  const BASIC_EXPANDED_KEY = "dnd.tabletopBasicExpanded.v1";
+  const MODES = Object.freeze(["action", "bonus", "movement", "reaction"]);
+  const MODE_LABELS = Object.freeze({
+    action: "動作",
+    bonus: "附贈",
+    reaction: "反應",
+    movement: "移動"
+  });
+  const CUSTOM_ACTION_LABEL_MAX = 40;
+  const CUSTOM_ACTION_DESCRIPTION_MAX = 600;
+  const CLASS_ENTITY_TOAST = "class-entity-operation";
+  const OPTION_BUTTON_LABELS = Object.freeze({
+    "半身人靈巧": "半身靈巧",
+    "吟遊詩人激勵": "詩人激勵",
+    "驅散不死生物": "驅散不死",
+    "焚燒不死生物": "焚燒不死",
+    "拆除發條裝置": "拆除裝置",
+    "解除荒野形態": "解除形態"
+  });
+  const selectedOptionKeys = new Map(MODES.map(mode => [mode, ""]));
+  const elements = {};
+  let currentMode = "action";
+  let basicExpanded = false;
+  let finishDisclosureMotion = null;
+  let scheduledRender = 0;
+  let initialized = false;
+  let actionPreferencesKey = "";
+
+  // 兼職預備（A3）：角色的職業與等級經 character-rules.js。getClassEntry(職業 ID)：那個職業那一筆（沒有時 null）；
+  // options 同 getCharacterClassEntries（blank：等級未填時的職業等級）。
+  const getClassEntries = options => globalScope.getCharacterClassEntries?.(null, options) || [];
+  const getClassEntry = (classId, options) => getClassEntries(options).find(entry => entry.classId === classId) || null;
+
+  function createElement(tagName, className = "", text = "") {
+    const element = document.createElement(tagName);
+    if (className) element.className = className;
+    if (text) element.textContent = text;
+    return element;
+  }
+
+  function getActionPreferences() {
+    return globalScope.TabletopMode?.getTabletopActionPreferences?.() || {
+      customActions: [],
+      hiddenKeys: []
+    };
+  }
+
+  function getOfficialHiddenKey(mode, optionKey) {
+    return `official:${mode}:${String(optionKey || "")}`;
+  }
+
+  function getCustomHiddenKey(actionId) {
+    return `custom:${actionId}`;
+  }
+
+  function getModeOptionSet(mode) {
+    // Merge only the tabletop presentation. Persisted keys keep their original
+    // category, including legacy custom buttons from the basic category.
+    if (mode === "action") {
+      const basic = getSourceModeOptionSet("basic");
+      const action = getSourceModeOptionSet("action");
+      return { all: [...basic.all, ...action.all], visible: [...basic.visible, ...action.visible] };
+    }
+    return getSourceModeOptionSet(mode);
+  }
+
+  function getSourceModeOptionSet(mode) {
+    const api = globalScope.ActionPanel;
+    const preferences = getActionPreferences();
+    const hiddenKeys = new Set(preferences.hiddenKeys || []);
+    const officialOptions = api
+      ? (api.getTabletopOptions || api.getOptions)(mode).map(option => ({
+          ...option,
+          isBasic: mode === "basic",
+          preferenceKey: getOfficialHiddenKey(mode, option.key),
+          customActionId: ""
+        }))
+      : [];
+    const customOptions = (preferences.customActions || [])
+      .filter(action => action.mode === mode)
+      .map(action => ({
+        key: `custom:${action.id}`,
+        label: action.label,
+        description: action.description,
+        source: "自訂",
+        buttonTag: "自訂",
+        preferenceKey: getCustomHiddenKey(action.id),
+        customActionId: action.id
+      }));
+    // 法術不放進動作按鈕，只在跑團法術頁施放；ActionPanel 不產生法術選項，這裡不必再過濾。
+    const crafting = mode === "action" && globalScope.SHARE_MODE !== true
+      ? (globalScope.UserContent?.getCraftingFeatures?.() || []).flatMap(feature => {
+        if (feature.alchemy?.bank === "none") return [];
+        const key = `${feature.featureId}-${feature.alchemy ? "brew" : "craft"}`;
+        const label = `${feature.alchemy ? "指定調製" : "製作成品"}（${feature.featureName}）`;
+        return [{ key, label, source: "職業", preferenceKey: getOfficialHiddenKey(mode, key),
+          ...(feature.alchemy ? { alchemyFeatureId: feature.featureId } : { craftingFeatureId: feature.featureId }) }];
+      }) : [];
+    const chargeConversion = mode === "action" && globalScope.SHARE_MODE !== true
+      ? (globalScope.UserContent?.getChargeConversionFeatures?.() || []).map(feature => {
+        const key = `${feature.featureId}-charge`;
+        return { key, label: `補充成品充能（${feature.featureName}）`, source: "職業",
+          preferenceKey: getOfficialHiddenKey(mode, key), chargeConversionFeatureId: feature.featureId };
+      }) : [];
+    const spellStorage = mode === "action" && globalScope.SHARE_MODE !== true
+      ? (globalScope.UserContent?.getSpellStorageFeatures?.() || []).map(feature => {
+        const key = `${feature.featureId}-store-spell`;
+        return { key, label: `將法術存入物品（${feature.featureName}）`, source: "職業",
+          preferenceKey: getOfficialHiddenKey(mode, key), spellStorageFeatureId: feature.featureId };
+      }) : [];
+    const armorModes = mode === "action" && globalScope.SHARE_MODE !== true
+      ? (globalScope.UserContent?.getArmorModeFeatures?.() || []).map(feature => {
+        const key = `${feature.featureId}-armor-mode`;
+        return { key, label: `設定護甲模式（${feature.featureName}）`, source: "職業",
+          preferenceKey: getOfficialHiddenKey(mode, key), armorModeFeatureId: feature.featureId };
+      }) : [];
+    const entityOptions = getClassEntityActionOptions(mode);
+    const all = [...officialOptions, ...crafting, ...chargeConversion, ...spellStorage, ...armorModes, ...entityOptions,
+      ...(globalScope.TabletopDruid?.getActionOptions?.(mode) || []), ...getMagicItemActionOptions(mode), ...customOptions];
+    return {
+      all,
+      visible: all.filter(option => (!option.while || globalScope.TabletopMode?.isStateActive(option.while))
+        && !hiddenKeys.has(option.preferenceKey)
+        && !(option.legacyKeys || []).some(key => hiddenKeys.has(getOfficialHiddenKey(mode, key))))
+    };
+  }
+
+  const CLASS_ENTITY_WORDS = Object.freeze({
+    turret: { noun: "砲台", unit: "座", summon: "部署", deployed: "已部署" },
+    companion: { noun: "夥伴", unit: "隻", summon: "召喚", deployed: "已召喚" }
+  });
+  const classEntityWords = kind => CLASS_ENTITY_WORDS[kind] || CLASS_ENTITY_WORDS.turret;
+
+  function getClassEntityActionOptions(mode) {
+    const options = [];
+    const add = (key, buttonLabel, operation, kind, feature) => options.push({
+      key, label: feature ? `${buttonLabel}（${feature.featureName}）` : buttonLabel, source: "職業",
+      preferenceKey: getOfficialHiddenKey(mode, key), classEntityOperation: operation,
+      classEntityFeatureId: feature?.featureId, classEntityKind: kind, classEntityButtonLabel: buttonLabel
+    });
+    if (globalScope.SHARE_MODE !== true) {
+      for (const feature of globalScope.UserContent?.getClassEntityFeatures?.() || []) {
+        const { summon, noun } = classEntityWords(feature.kind);
+        if (mode === "action") add(`${feature.featureId}-deploy`, `${summon}${noun}`, "deploy", feature.kind, feature);
+        if (mode === feature.commandMode) add(`${feature.featureId}-command`, `指揮${noun}`, "command", feature.kind, feature);
+      }
+    }
+    if (mode === "action") {
+      const entries = globalScope.TabletopMode?.getUserClassEntities?.() || [];
+      if (entries.some(entry => entry.kind !== "companion")) add("class-entity-roster", "查看砲台", "roster", "turret");
+      if (entries.some(entry => entry.kind === "companion")) add("class-entity-companion-roster", "查看夥伴", "roster", "companion");
+    }
+    return options;
+  }
+
+  // 魔法物品的能力（YAML 的 actions，經 getActiveMagicEffects().actions；荒野形態由 TabletopMode.getMagicEffects() 只留穿戴中的護甲與盾牌）。
+  // 動作、魔法動作、攻擊動作在動作頁，附贈、反應各在自己的頁。key 是 magic-item-<物品 id>-<能力 id>，隱藏偏好照常使用 official:<頁>:<key>。
+  const MAGIC_ACTION_PAGES = Object.freeze({ action: "action", magic: "action", attack: "action", bonus: "bonus", reaction: "reaction" });
+  const MAGIC_ACTION_TYPE_LABELS = Object.freeze({ action: "動作", magic: "魔法動作", attack: "攻擊動作", bonus: "附贈動作", reaction: "反應" });
+
+  function magicItemShownName(item) {
+    const catalog = globalScope.MagicItemCatalog;
+    const name = catalog?.get(item.itemId)?.name;
+    return name ? (catalog.getShownName?.(name) ?? name) : item.label;
+  }
+
+  function getMagicItemActionOptions(mode) {
+    const effects = globalScope.TabletopMode?.getMagicEffects?.() || globalScope.getActiveMagicEffects?.();
+    return (effects?.actions || []).filter(item => MAGIC_ACTION_PAGES[item.action.type] === mode).map((item) => {
+      const key = `magic-item-${item.itemId}-${item.action.id}`;
+      return {
+        key,
+        label: item.action.name,
+        description: `${MAGIC_ACTION_TYPE_LABELS[item.action.type]}：${item.action.text}`,
+        source: "魔法物品",
+        // 自訂物品（6c）的目錄名稱是「名稱(自訂)」：畫面上照 getShownName() 只寫名稱（分享頁「名稱(自創)」）。
+        buttonTag: magicItemShownName(item),
+        magicItemAction: item,
+        preferenceKey: getOfficialHiddenKey(mode, key),
+        customActionId: ""
+      };
+    });
+  }
+
+  // 花費：[最少, 最多]；沒寫是 1。
+  function getMagicActionCost(action) {
+    return Array.isArray(action.cost) ? action.cost : [action.cost || 1, action.cost || 1];
+  }
+
+  // 目前的剩餘次數（按鈕繪製後可能已在物品詳情或別處改過）。
+  function getMagicActionPool(item) {
+    const entry = globalScope.Inventory?.getEntry(item.uid);
+    return entry ? globalScope.Inventory.getCharges(entry).find(pool => pool.id === item.action.pool) || null : null;
+  }
+
+  // 使用魔法物品的能力：固定花費先確認，可變花費選這次花幾次；扣該物品的次數池。
+  async function useMagicItemAction(option, trigger) {
+    const item = option.magicItemAction;
+    const pool = getMagicActionPool(item);
+    const [minimum, maximum] = getMagicActionCost(item.action);
+    if (!pool || pool.left < minimum) return;
+    const itemName = option.buttonTag;
+    let cost = minimum;
+    if (maximum > minimum) {
+      let select = null;
+      const confirmed = await globalScope.AppDialog.showContent({
+        title: `${itemName}：${item.action.name}`,
+        message: `這次要消耗幾次${pool.label}？（剩餘 ${pool.left}/${pool.max}）`,
+        cancelLabel: "取消",
+        confirmLabel: "使用能力",
+        dismissOnBackdrop: false,
+        trigger,
+        renderContent(body) {
+          const label = createElement("label", "", `消耗${pool.label} `);
+          select = document.createElement("select");
+          select.dataset.stateTransient = "true";
+          for (let value = minimum; value <= Math.min(maximum, pool.left); value += 1) {
+            const choice = createElement("option", "", `${value} 次`);
+            choice.value = String(value);
+            select.appendChild(choice);
+          }
+          label.appendChild(select);
+          body.appendChild(label);
+        }
+      });
+      if (!confirmed || !select) return;
+      cost = Number(select.value);
+    } else {
+      const confirmed = await globalScope.AppDialog.requestDecision({
+        title: `使用${item.action.name}`,
+        message: `確認後會消耗 ${cost} 次${itemName}的${pool.label}（目前剩餘 ${pool.left}/${pool.max}）。`,
+        cancelLabel: "取消",
+        confirmLabel: "使用能力",
+        dismissOnBackdrop: false,
+        trigger
+      });
+      if (!confirmed) return;
+    }
+    const current = getMagicActionPool(item);
+    if (!current || current.left < cost) {
+      globalScope.AppDialog?.notify("次數已變更或不足，未消耗任何次數。", { tone: "error" });
+      renderActionPanel(currentMode);
+      return;
+    }
+    const left = globalScope.Inventory.setCharges(item.uid, pool.id, current.left - cost);
+    globalScope.AppDialog?.notify(`已使用${item.action.name}；${itemName}的${pool.label}剩餘 ${left}/${pool.max}。`, { tone: "success" });
+    renderActionPanel(currentMode);
+  }
+
+  function appendMagicItemActionControl(description, option) {
+    const item = option.magicItemAction;
+    if (!item.action.pool) return;
+    const pool = getMagicActionPool(item);
+    if (!pool) return;
+    const [minimum, maximum] = getMagicActionCost(item.action);
+    const control = createElement("div", "tabletop-action-resource-control");
+    const costText = maximum > minimum ? `${minimum}～${maximum}` : String(minimum);
+    control.appendChild(createElement("span", "tabletop-action-resource-status", `消耗 ${costText} 次${pool.label} · 剩餘 ${pool.left}/${pool.max}`));
+    const useButton = createElement("button", "tabletop-compact-button tabletop-action-resource-use", "使用能力");
+    useButton.type = "button";
+    useButton.disabled = pool.left < minimum;
+    useButton.setAttribute("aria-label", useButton.disabled
+      ? `${option.label}；${pool.label}不足`
+      : `使用${option.label}；消耗 ${costText} 次${pool.label}，剩餘 ${pool.left}/${pool.max}`);
+    useButton.addEventListener("click", () => useMagicItemAction(option, useButton));
+    control.appendChild(useButton);
+    description.appendChild(control);
+  }
+
+  function getHiddenCountForMode(mode, preferences = getActionPreferences()) {
+    const modes = mode === "action" ? ["basic", "action"] : [mode];
+    const customIds = new Set(
+      (preferences.customActions || []).filter(action => modes.includes(action.mode)).map(action => action.id)
+    );
+    return (preferences.hiddenKeys || []).filter(key => (
+      modes.some(sourceMode => key.startsWith(`official:${sourceMode}:`))
+      || (key.startsWith("custom:") && customIds.has(key.slice("custom:".length)))
+    )).length;
+  }
+
+  function readField(id) {
+    const field = document.getElementById(id);
+    return field && "value" in field ? String(field.value || "").trim() : "";
+  }
+
+  function hasSelectedFeat(featName) {
+    if (typeof globalScope.hasSelectedFeat === "function") return globalScope.hasSelectedFeat(featName);
+    return Array.from(document.querySelectorAll("#feats-area select"))
+      .some(select => select.value === featName);
+  }
+
+  function getEquippedWeapon(hand) {
+    const selectId = hand === "main" ? "mainHand" : "offHand";
+    const weaponName = document.getElementById(selectId)?.value || "";
+    return globalScope.getWeaponByName?.(weaponName) || null;
+  }
+
+  function weaponHasProperty(weapon, keyword) {
+    return [weapon?.屬性1, weapon?.屬性2, weapon?.屬性3, weapon?.屬性4]
+      .some(property => String(property || "").includes(keyword));
+  }
+
+  function getWeaponData(hand) {
+    const prefix = hand === "main" ? "atk-main" : "atk-off";
+    const mastery = document.getElementById(`${prefix}-mastery`);
+    const isAlternateMain = hand === "off" && document.getElementById("offHandAsMain")?.checked === true;
+    const beast = globalScope.TabletopMode?.getDruidForm?.();
+    // 自動計算時依跑團狀態重算：野獸形態的力量與敏捷（含依變身選擇生效的屬性物品），橡棍術持續效果（不看角色卡的「☐橡棍術」），
+    // 以及魔法物品效果（荒野形態時跟著每一格的選擇：那一手選持用時魔法武器的加值、額外傷害骰、傷害類型照算）。
+    // 野獸的屬性由 index.html 的 getTabletopAttackAbilityModifiers 取得（「徒手」說明共用）。
+    const projected = globalScope.isWeaponAttackAutomationEnabled?.()
+      ? globalScope.calculateHandAttacks?.({
+        shillelaghHand: globalScope.TabletopMode?.getActiveShillelaghHand?.() ?? null,
+        magicEffects: globalScope.TabletopMode?.getMagicEffects?.() || undefined,
+        effectSources: globalScope.TabletopMode?.getEffectSources?.(),
+        ...(globalScope.getTabletopAttackAbilityModifiers?.() || {})
+      })?.find(item => item.key === hand)
+      : null;
+    // 防禦者的加值分配：荒野形態時不顯示步進器（武器加值依變身選擇照算）。
+    const held = beast ? null : globalScope.Inventory?.entries().find(entry => entry.slot === (hand === "main" ? "mainHand" : "offHand"));
+    const masteryName = mastery && !mastery.hidden ? String(mastery.textContent || "").trim() : "";
+    return {
+      hand,
+      held,
+      // 能力給的替換精通（內容檔 masteryOptions，例如戰術大師）：這把武器能用精通時才有，和武器本身重複的不列。
+      masteryOptions: masteryName
+        ? [...new Set(getClassEntries({ blank: 0 }).flatMap(entry =>
+          globalScope.getClassMasteryOptions?.(entry.classId, entry.level, entry.subclassId) || []))]
+          .filter(name => name !== masteryName)
+        : [],
+      ammo: beast ? null : getHandAmmo(hand),
+      label: hand === "main" ? "主手" : (isAlternateMain ? "主手2" : "副手"),
+      name: readField(`${prefix}-name`),
+      hit: projected?.hit ?? (beast ? "" : readField(`${prefix}-hit`)),
+      damage: projected?.damage ?? (beast ? "" : readField(`${prefix}-dmg`)),
+      // 魔法武器的武器說明（內容檔 hints 的 panel: weapon），只在自動計算時有。
+      magicNotes: projected?.details?.magicNotes || [],
+      // 兩種以上的徒手攻擊時選的是哪一種（index.html 的 getUnarmedStrikeChoice()；攻擊列名稱照舊）。
+      unarmedSource: projected?.details?.unarmedSource?.label || "",
+      note: readField(`${prefix}-note`),
+      mastery: masteryName,
+      masteryRule: mastery && !mastery.hidden ? String(mastery.dataset.weaponRule || "").trim() : ""
+    };
+  }
+
+  /**
+   * 這一手的武器用的彈藥正是裝備中的那種時，回傳 { uid, label, quantity }；否則 null（沒裝備彈藥、種類不同、不用彈藥）。
+   * 依裝備頁主手／副手下拉的武器基本款判斷，手填模式也一樣。荒野形態由呼叫端排除（彈藥和其他物品一樣融入形態）。
+   */
+  function getHandAmmo(hand) {
+    const inventory = globalScope.Inventory;
+    const ammo = inventory?.getEquippedAmmo?.();
+    if (!ammo) return null;
+    const name = document.getElementById(hand === "main" ? "mainHand" : "offHand")?.value || "";
+    const base = (name && globalScope.getEquipmentBaseName?.(name)) || name;
+    const type = inventory.getAmmunitionType(ammo.itemId);
+    if (!type || inventory.getWeaponAmmunition(base) !== type) return null;
+    return { uid: ammo.uid, label: inventory.getLabel(ammo), quantity: ammo.quantity };
+  }
+
+  // 擲了用裝備中彈藥的武器的命中：扣 1 枚（Inventory.useAmmo）。用到 0 時這一筆保留（×0）、仍是裝備中，之後擲命中不扣並提示彈藥用完；
+  // 還有完全相同的另一堆時自動改用那一堆，空的那堆放到身上。
+  function useHandAmmo(hand) {
+    if (globalScope.TabletopMode?.getDruidForm?.() || !getHandAmmo(hand)) return;
+    const used = globalScope.Inventory.useAmmo();
+    if (!used) return;
+    const notify = text => globalScope.AppDialog?.notify?.(text, { tone: "info" });
+    if (used.empty) notify(`彈藥用完：${used.label}剩 0，這次沒有扣。`);
+    else if (used.next) notify(`${used.label}用完了，空的那堆放到身上；改用另一筆${used.next.label}（剩 ${used.next.quantity}）。`);
+    else if (used.quantity === 0) notify(`${used.label}用完了（×0，仍是裝備中）；之後擲命中不再扣彈藥。`);
+  }
+
+  function hasWeaponData(weapon) {
+    if (globalScope.isWeaponAttackAutomationEnabled?.() === false) {
+      return ["name", "hit", "dmg", "note"].some(suffix => (
+        readField(`atk-${weapon.hand}-${suffix}`)
+      ));
+    }
+    return Boolean(weapon.name);
+  }
+
+  function canShowSecondaryWeapon() {
+    if (globalScope.isWeaponAttackAutomationEnabled?.() === false) return true;
+    const offHandName = document.getElementById("offHand")?.value || "";
+    if (!offHandName || globalScope.isShieldItem?.(offHandName) || globalScope.getHeldMagicItem?.(offHandName)) return false;
+
+    const mainWeapon = getEquippedWeapon("main");
+    const isAlternateMain = document.getElementById("offHandAsMain")?.checked === true;
+    return isAlternateMain || !weaponHasProperty(mainWeapon, "雙手");
+  }
+
+  function parseModifier(value) {
+    const normalized = String(value || "").trim().replace(/−/g, "-");
+    if (!/^[+-]?\d+$/.test(normalized)) return null;
+    const modifier = Number(normalized);
+    return Number.isSafeInteger(modifier) ? modifier : null;
+  }
+
+  // 魔法武器的額外傷害接在類型後面（1d8+3揮砍+1d6冷凍）：先拿掉兩段之間的類型文字再取骰式。
+  function getDamageRollExpression(value) {
+    const normalized = String(value || "").trim().replace(/−/g, "-").replace(/(\d)\s*[^\d\s+-]+(?=\s*[+-]\s*\d)/gu, "$1");
+    return normalized.match(/^\d+\s*d\s*\d+(?:\s*[+-]\s*(?:\d+\s*d\s*\d+|\d+))*/iu)?.[0] || "";
+  }
+
+  // onRoll：擲骰之後呼叫（武器命中扣彈藥）。
+  function appendDefinition(list, term, value, rollType = "", label = "", onRoll = null) {
+    const item = createElement("div", "tabletop-weapon-field");
+    const description = createElement("dd");
+    const displayValue = value || "—";
+    // 沒有骰子的固定傷害（徒手的「4鈍擊」）：和其他格子一樣的外框，但不是按鈕、不能擲。
+    if (rollType === "damage" && value && !getDamageRollExpression(value)) {
+      description.appendChild(createElement("span", "tabletop-inline-roll tabletop-inline-roll--static", displayValue));
+    } else if (rollType) {
+      const button = createElement("button", "tabletop-inline-roll", displayValue);
+      button.type = "button";
+      const modifier = rollType === "hit" ? parseModifier(value) : null;
+      const damageExpression = getDamageRollExpression(value);
+      const canRoll = rollType === "hit"
+        ? modifier !== null
+        : Boolean(globalScope.DiceRoller?.canRollExpression?.(damageExpression));
+      button.disabled = !canRoll || !globalScope.DiceRoller?.isEnabled?.();
+      button.setAttribute(
+        "aria-label",
+        button.disabled ? `${label}${term}；請先開啟擲骰系統` : `擲${label}${term}`
+      );
+      button.addEventListener("click", () => {
+        if (rollType === "hit") {
+          globalScope.DiceRoller?.roll?.({
+            count: 1,
+            sides: 20,
+            modifier,
+            includeModifier: true,
+            label: `${label}${term}`
+          });
+          onRoll?.();
+          return;
+        }
+        globalScope.DiceRoller?.rollExpression?.(damageExpression, { label: `${label}${term}` });
+      });
+      description.appendChild(button);
+    } else {
+      description.textContent = displayValue;
+    }
+    item.append(createElement("dt", "", term), description);
+    list.appendChild(item);
+    return item;
+  }
+
+  // 更換武器視窗：主手／副手下拉複製裝備頁的 #mainHand／#offHand（選項依物品欄、雙手佔用等規則由 index.html 產生），
+  // 選擇後寫回原下拉並觸發 change，裝備頁的確認與重算照常執行；之後再從原下拉重新複製選項。
+  // 標題列的「契約」「橡棍」「投擲」是裝備頁同名勾選的鏡像：顯示、停用、勾選狀態都照抄裝備頁那一個（由 index.html 的
+  // syncWeaponDamageTypeControls 決定），勾了寫回它並觸發 change，互斥與重算由裝備頁處理。
+  // 傷害類型下拉照 getHandDamageTypeChoiceKind 判斷，橡棍術那一手用跑團的持續效果（同跑團武器卡），寫進同一個隱藏欄位。
+  const WEAPON_SWITCH_TOGGLES = Object.freeze([
+    Object.freeze({ key: "pact", text: "契約", wrapper: "data-pact-weapon-hand", suffix: "PactWeapon" }),
+    Object.freeze({ key: "shillelagh", text: "橡棍", wrapper: "data-shillelagh-hand", suffix: "Shillelagh" }),
+    Object.freeze({ key: "throw", text: "投擲", wrapper: "data-improvised-thrown-hand", suffix: "ImprovisedThrown" })
+  ]);
+
+  function openWeaponSwitchDialog(trigger) {
+    if (!globalScope.AppDialog) return;
+    const hands = [
+      { id: "mainHand", key: "main", label: () => "主手" },
+      { id: "offHand", key: "off", label: () => document.getElementById("offHandLabel")?.textContent.trim() || "副手" }
+    ];
+    const content = createElement("div", "tabletop-cast-form tabletop-weapon-switch");
+    const fields = hands.map(hand => {
+      const field = createElement("div", "tabletop-cast-form__field tabletop-weapon-switch__hand");
+      const head = createElement("div", "tabletop-weapon-switch__head");
+      const caption = createElement("span", "tabletop-weapon-switch__caption");
+      const select = createElement("select", "tabletop-weapon-switch__select");
+      select.dataset.stateTransient = "true";
+      select.addEventListener("change", () => {
+        const source = document.getElementById(hand.id);
+        if (!source || source.disabled) return;
+        source.value = select.value;
+        source.dispatchEvent(new Event("change", { bubbles: true }));
+        sync();
+      });
+      head.appendChild(caption);
+      const toggles = WEAPON_SWITCH_TOGGLES.map(config => {
+        const sourceId = `${hand.id}${config.suffix}`;
+        const row = createElement("label", `tabletop-weapon-switch__toggle tabletop-weapon-switch__${config.key}`);
+        const input = createElement("input");
+        input.type = "checkbox";
+        input.dataset.stateTransient = "true";
+        row.append(input, document.createTextNode(config.text));
+        input.addEventListener("change", () => {
+          const source = document.getElementById(sourceId);
+          if (!source || source.disabled) return;
+          source.checked = input.checked;
+          source.dispatchEvent(new Event("change", { bubbles: true }));
+          sync();
+        });
+        head.appendChild(row);
+        return { config, sourceId, row, input };
+      });
+      const damageSlot = createElement("span", "tabletop-weapon-switch__damage");
+      head.appendChild(damageSlot);
+      field.append(head, select);
+      // 徒手打擊的來源（index.html 的 createUnarmedStrikeSourceSelect，寫回 #unarmedStrikeSource）：這一手是徒手而且有兩種以上時出現。
+      const unarmedSelect = globalScope.createUnarmedStrikeSourceSelect?.() || null;
+      let unarmed = null;
+      if (unarmedSelect) {
+        const row = createElement("label", "unarmed-source-picker tabletop-weapon-switch__unarmed");
+        row.append(createElement("span", "", "來源"), unarmedSelect);
+        row.hidden = true;
+        unarmedSelect.addEventListener("change", () => sync());
+        field.appendChild(row);
+        unarmed = { row, select: unarmedSelect };
+      }
+      content.appendChild(field);
+      return { hand, caption, select, toggles, damageSlot, unarmed };
+    });
+    const note = createElement("p", "tabletop-panel-intro");
+    content.appendChild(note);
+    function syncDamageType(field) {
+      const { hand, damageSlot } = field;
+      const shillelaghHand = globalScope.TabletopMode?.getActiveShillelaghHand?.() ?? null;
+      const kind = globalScope.getHandDamageTypeChoiceKind?.(hand.key, { shillelaghHand }) || "";
+      damageSlot.hidden = !kind;
+      if (field.damageKind === kind) return;
+      field.damageKind = kind;
+      const select = kind ? globalScope.createWeaponDamageTypeSelect?.(kind) : null;
+      if (!select) {
+        damageSlot.replaceChildren();
+        damageSlot.hidden = true;
+        return;
+      }
+      select.setAttribute("aria-label", `${hand.label()}傷害類型`);
+      damageSlot.replaceChildren(createElement("span", "", "傷害"), select);
+    }
+    function sync() {
+      const unarmedParams = globalScope.getUnarmedStrikePickerParams?.() || null;
+      fields.forEach(field => {
+        const { hand, caption, select, toggles } = field;
+        if (field.unarmed) {
+          const choice = unarmedParams?.hand === hand.key ? globalScope.syncUnarmedStrikeSourceSelect?.(field.unarmed.select, unarmedParams) : null;
+          field.unarmed.row.hidden = !choice?.showPicker;
+        }
+        const source = document.getElementById(hand.id);
+        caption.textContent = hand.label();
+        toggles.forEach(({ config, sourceId, row, input }) => {
+          const sourceInput = document.getElementById(sourceId);
+          const sourceRow = document.querySelector(`[${config.wrapper}="${hand.key}"]`);
+          row.hidden = !sourceInput || !sourceRow || sourceRow.hidden;
+          input.checked = sourceInput?.checked === true;
+          input.disabled = !sourceInput || sourceInput.disabled;
+          input.setAttribute("aria-label", sourceInput?.getAttribute("aria-label") || `${hand.label()}${config.text}`);
+        });
+        syncDamageType(field);
+        const options = Array.from(source?.options || []);
+        // 內容沒變時不重建，避免打斷正在操作的下拉。
+        const signature = JSON.stringify([source?.disabled, source?.selectedIndex, options.map(option => [option.value, option.textContent, option.disabled])]);
+        if (field.signature === signature) return;
+        field.signature = signature;
+        select.replaceChildren(...options.map(option => {
+          const copy = createElement("option", "", option.textContent);
+          copy.value = option.value;
+          copy.disabled = option.disabled;
+          return copy;
+        }));
+        select.selectedIndex = source ? source.selectedIndex : -1;
+        select.disabled = !source || source.disabled;
+      });
+      note.textContent = globalScope.isWeaponAttackAutomationEnabled?.() === false
+        ? "武器攻擊自動化已關閉，更換裝備不會更新攻擊欄位。"
+        : "更換後立即套用，與裝備頁的主手、副手相同。";
+    }
+    sync();
+    // 疊在上面的確認視窗（例如雙手武器卸下盾牌）關閉後焦點回到下拉，這時重新複製結果。
+    content.addEventListener("focusin", sync);
+    globalScope.AppDialog.showContent({
+      title: "更換武器",
+      content,
+      trigger,
+      allowNested: true,
+      initialFocus: "content",
+      actions: [{ label: "完成", intent: "primary", value: "done" }],
+      // 武器卡片會重繪，焦點改回新的第一張卡片名稱。
+      onClose: () => globalScope.setTimeout(() => {
+        if (document.activeElement && document.activeElement !== document.body) return;
+        elements.weaponSummary?.querySelector("[data-weapon-switch]")?.focus();
+      }, 0)
+    });
+  }
+
+  function appendWeaponNameField(list, weapon) {
+    const item = createElement("div", "tabletop-weapon-field");
+    const description = createElement("dd");
+    const button = createElement("button", "tabletop-inline-roll", weapon.name || "未裝備");
+    button.type = "button";
+    button.dataset.weaponSwitch = weapon.hand;
+    button.setAttribute("aria-haspopup", "dialog");
+    button.setAttribute("aria-label", `${weapon.label}${weapon.name ? ` ${weapon.name}` : "未裝備"}，更換武器`);
+    button.addEventListener("click", () => openWeaponSwitchDialog(button));
+    description.appendChild(button);
+    item.append(createElement("dt", "", "名稱"), description);
+    list.appendChild(item);
+  }
+
+  function createWeaponSummary(weapon) {
+    const section = createElement("section", "weapon-attack-card tabletop-weapon-attack-card");
+    section.setAttribute("aria-label", `${weapon.label}武器攻擊`);
+
+    const list = createElement("dl", "weapon-attack-fields tabletop-weapon-fields");
+    appendWeaponNameField(list, weapon);
+    appendDefinition(list, "命中", weapon.hit, "hit", `${weapon.label}${weapon.name ? ` ${weapon.name}` : ""}`, weapon.ammo ? () => useHandAmmo(weapon.hand) : null);
+    appendDefinition(list, "傷害", weapon.damage, "damage", `${weapon.label}${weapon.name ? ` ${weapon.name}` : ""}`);
+    const noteField = appendDefinition(list, "備註", weapon.note);
+    if (weapon.mastery && weapon.masteryRule) {
+      const note = noteField.querySelector("dd");
+      const noteText = createElement("span", "tabletop-weapon-note-text", weapon.note || "—");
+      noteText.title = weapon.note || "—";
+      const masteryButton = createElement("button", "tabletop-source-tag tabletop-weapon-mastery", `精通：${weapon.mastery}`);
+      masteryButton.type = "button";
+      masteryButton.dataset.weaponRuleKind = "mastery";
+      masteryButton.dataset.weaponRule = weapon.masteryRule;
+      masteryButton.setAttribute("aria-label", `精通：${weapon.mastery}，點擊查看說明`);
+      noteField.classList.add("tabletop-weapon-field--note-with-mastery");
+      note?.replaceChildren(noteText, masteryButton);
+      // 可以替換的精通另起一行，每個都能點開說明。
+      if (weapon.masteryOptions?.length) {
+        const options = createElement("span", "tabletop-weapon-mastery-options");
+        options.appendChild(createElement("span", "tabletop-weapon-mastery-options-label", "可換成"));
+        weapon.masteryOptions.forEach(name => {
+          const button = createElement("button", "tabletop-source-tag tabletop-weapon-mastery", name);
+          button.type = "button";
+          button.dataset.weaponRuleKind = "mastery";
+          button.dataset.weaponRule = name;
+          button.setAttribute("aria-label", `可換成精通：${name}，點擊查看說明`);
+          options.appendChild(button);
+        });
+        noteField.classList.add("tabletop-weapon-field--magic-note");
+        note?.appendChild(options);
+      }
+    }
+    // 魔法武器的武器說明與裝備中的彈藥接在備註框裡的下一行；沒有備註也沒有精通時取代「—」。
+    const extraNotes = [
+      weapon.unarmedSource ? createElement("span", "tabletop-weapon-magic-note tabletop-weapon-unarmed-source", `徒手攻擊：${weapon.unarmedSource}`) : null,
+      weapon.magicNotes.length ? createElement("span", "tabletop-weapon-magic-note", weapon.magicNotes.join("")) : null,
+      weapon.ammo ? createElement("span", "tabletop-weapon-magic-note tabletop-weapon-ammo", `彈藥：${weapon.ammo.label} 剩 ${weapon.ammo.quantity}`) : null
+    ].filter(Boolean);
+    if (extraNotes.length) {
+      const note = noteField.querySelector("dd");
+      noteField.classList.add("tabletop-weapon-field--magic-note");
+      if (!weapon.note && !(weapon.mastery && weapon.masteryRule)) note?.replaceChildren(...extraNotes);
+      else note?.append(...extraNotes);
+    }
+    list.querySelectorAll("dt").forEach(term => term.classList.add("sr-only"));
+    section.appendChild(list);
+    const transfer = weapon.held ? globalScope.InventoryUI?.buildBonusTransferControl?.(weapon.held) : null;
+    if (transfer) section.appendChild(transfer);
+    return section;
+  }
+
+  function renderWeapons() {
+    if (!elements.weaponSummary) return;
+    if (globalScope.TabletopDruid?.renderBeastWeapons?.(elements.weaponSummary, getWeaponData, createWeaponSummary)) return;
+    const weapons = [getWeaponData("main")];
+    if (canShowSecondaryWeapon()) weapons.push(getWeaponData("off"));
+    if (!weapons.some(hasWeaponData)) {
+      const empty = createElement("div", "tabletop-empty-state");
+      empty.textContent = "尚未裝備武器，若下拉選單不符需求，可關閉武器攻擊自動化自行填寫。";
+      const choose = createElement("button", "tabletop-compact-button", "選擇武器");
+      choose.type = "button";
+      choose.dataset.weaponSwitch = "none";
+      choose.setAttribute("aria-haspopup", "dialog");
+      choose.addEventListener("click", () => openWeaponSwitchDialog(choose));
+      elements.weaponSummary.replaceChildren(empty, choose);
+      return;
+    }
+    // 步進器按完會重繪，焦點留在同一顆按鈕。
+    const focusedLabel = document.activeElement?.closest?.("[data-bonus-transfer]") ? document.activeElement.getAttribute("aria-label") : null;
+    elements.weaponSummary.replaceChildren(...weapons.filter(hasWeaponData).map(createWeaponSummary));
+    if (focusedLabel) [...elements.weaponSummary.querySelectorAll("[data-bonus-transfer] [aria-label]")].find(item => item.getAttribute("aria-label") === focusedLabel)?.focus();
+  }
+
+  function getWeaponRuleEntries() {
+    // 職業能力的武器提示（職業內容檔的 hint，例如強化重擊、真力駐拳）。
+    const entries = [...(globalScope.TabletopMode?.getClassHintEntries?.("weapons") || []),
+      ...(globalScope.UserContent?.getUserFeatHintEntries?.("weapons") || [])].map(entry => [entry.label, entry.detail]);
+    const form = globalScope.TabletopMode?.getDruidForm?.();
+    const equipment = globalScope.TabletopMode?.getDruidContext?.().druid.equipment;
+    const equippedWeapons = ["main", "off"].filter(hand => !form || equipment?.[hand] === "wear").map(getEquippedWeapon).filter(Boolean);
+    // 荒野形態中暫時不顯示受訓善戰（使用者決定，只影響顯示，不論是否持用武器）。
+    if (hasSelectedFeat("兇蠻打手") && !form) {
+      entries.push(["受訓善戰", "每回合 1 次，武器命中時傷害骰擲 2 次，取其一。"]);
+    }
+    if (hasSelectedFeat("擒抱者")) {
+      entries.push(["攻擊優勢", "對被你擒抱的目標攻擊有優勢。"]);
+    }
+    if (
+      hasSelectedFeat("巨武器戰鬥")
+      && equippedWeapons.some(weapon => weaponHasProperty(weapon, "雙手") || weaponHasProperty(weapon, "兩用"))
+    ) {
+      entries.push(["寸長寸強", "將「雙手」或「兩用」武器的傷害骰 1 或 2 視為 3。"]);
+    }
+    if (
+      hasSelectedFeat("雙武器戰鬥")
+      && equippedWeapons.some(weapon => weaponHasProperty(weapon, "輕型"))
+    ) {
+      entries.push(["幫撐十秒", "以「輕型」武器進行額外攻擊時，傷害可加上屬性調整值。"]);
+    }
+    return entries;
+  }
+
+  function renderWeaponRules() {
+    if (!elements.weaponRuleSection || !elements.weaponRuleSummary) return;
+    const entries = getWeaponRuleEntries().map(([label, detail]) => ({ label, detail }))
+      .concat(globalScope.TabletopMode.getConditionRuleEntries("actions"));
+    elements.weaponRuleSection.hidden = entries.length === 0;
+    elements.weaponRuleSummary.replaceChildren(...entries.map(globalScope.TabletopMode.createRuleSummaryItem));
+  }
+
+  function createActionDescription(option, prompt) {
+    const description = createElement("div", "tabletop-action-description");
+    description.setAttribute("role", "status");
+    description.setAttribute("aria-live", "polite");
+    if (!option) {
+      description.appendChild(createElement("p", "tabletop-action-description__prompt", prompt));
+      return description;
+    }
+
+    const heading = createElement("div", "tabletop-action-description__heading");
+    heading.appendChild(createElement("strong", "", option.label));
+    if (option.source) heading.appendChild(createElement("span", "tabletop-source-tag", option.source));
+    const copy = createElement("div", "tabletop-action-description__copy");
+    if (option.key === "drink-potion") {
+      const description = String(option.description || "");
+      const match = description.match(/\d+\s*d\s*(?:100|20|12|10|8|6|4)(?:\s*[+-]\s*\d+)?/i);
+      if (match && Number.isInteger(match.index)) {
+        copy.appendChild(document.createTextNode(description.slice(0, match.index)));
+        const rollButton = createElement("button", "tabletop-dice-expression", match[0]);
+        rollButton.type = "button";
+        rollButton.disabled = !globalScope.DiceRoller?.isEnabled?.();
+        rollButton.setAttribute(
+          "aria-label",
+          rollButton.disabled ? `${match[0]}；請先開啟擲骰系統` : `擲喝藥水恢復量 ${match[0]}`
+        );
+        rollButton.addEventListener("click", () => {
+          globalScope.DiceRoller?.rollExpression?.(match[0], { label: "喝藥水恢復生命值" });
+        });
+        copy.append(
+          rollButton,
+          document.createTextNode(description.slice(match.index + match[0].length))
+        );
+      } else {
+        copy.textContent = description;
+      }
+    } else if (option.customActionId) {
+      // 自訂按鈕：說明的 {感知} 等名稱先填上目前的數字（數值填空，user-content.js），再把骰式變成可點的按鈕。
+      const content = globalScope.UserContent;
+      const text = content ? content.substituteUserText(option.description, content.getUserTextValues()) : option.description;
+      globalScope.TabletopMode.appendCustomDiceText(copy, text, option.label);
+    } else if (option.userContent && globalScope.UserContent) {
+      // 角色卡上的自訂專長：數值填空（目前數值）、說明的骰式可點、有骰式時加「擲骰」按鈕（user-content.js）。
+      globalScope.UserContent.renderUserActionDescription(copy, option);
+    } else if (option.druidOperation === "shape" && globalScope.TabletopDruid) {
+      globalScope.TabletopDruid.renderShapeDescription(copy, option.description);
+    } else if (option.beastActionId && globalScope.TabletopDruid?.renderBeastDescription) {
+      // 野獸動作：說明句子裡的骰子可以按（5e）。
+      globalScope.TabletopDruid.renderBeastDescription(copy, option);
+    } else {
+      copy.textContent = option.description;
+    }
+    description.append(heading, copy);
+    if (option.craftingFeatureId) {
+      appendCraftingAction(description, option.craftingFeatureId);
+      return description;
+    }
+    if (option.alchemyFeatureId) {
+      const button = createElement("button", "tabletop-compact-button tabletop-primary-button", "指定調製");
+      button.type = "button";
+      button.addEventListener("click", () => void openAlchemyDialog(option.alchemyFeatureId, button));
+      description.append(button);
+      return description;
+    }
+    if (option.chargeConversionFeatureId) {
+      const button = createElement("button", "tabletop-compact-button tabletop-primary-button", "補充成品充能");
+      button.type = "button";
+      button.addEventListener("click", () => void openChargeConversionDialog(option.chargeConversionFeatureId, button));
+      description.append(button);
+      return description;
+    }
+    if (option.spellStorageFeatureId) {
+      const button = createElement("button", "tabletop-compact-button tabletop-primary-button", "將法術存入物品");
+      button.type = "button";
+      button.addEventListener("click", () => void openSpellStorageDialog(option.spellStorageFeatureId, button));
+      description.append(button);
+      return description;
+    }
+    if (option.armorModeFeatureId) {
+      const button = createElement("button", "tabletop-compact-button tabletop-primary-button", "設定護甲模式");
+      button.type = "button";
+      button.addEventListener("click", () => void openArmorModeDialog(option.armorModeFeatureId, button));
+      description.append(button);
+      return description;
+    }
+    if (option.classEntityOperation) {
+      const { classEntityOperation: operation, classEntityFeatureId, classEntityKind, classEntityButtonLabel } = option;
+      const button = createElement("button", "tabletop-compact-button tabletop-primary-button", classEntityButtonLabel);
+      button.type = "button";
+      button.addEventListener("click", () => {
+        if (operation === "roster") void openClassEntityRoster(classEntityKind, button);
+        else if (operation === "deploy") void openClassEntityDeployment(classEntityFeatureId, button);
+        else void openClassEntityCommand(classEntityFeatureId, button);
+      });
+      description.append(button);
+      return description;
+    }
+    // 自訂內容的說明寫的 {生物名稱}（5c）：可點開資料卡。
+    globalScope.BestiaryViewer?.linkCreatureNames?.(copy);
+    // 異獸之友的「指揮夥伴」（5b）：說明下面接夥伴名稱與資料卡（只查看，不追蹤 HP；feat-ui.js）。
+    if (option.key === "dynamic-bonus-feat-beast-friend" && typeof globalScope.createBeastCompanionTabletopCard === "function") {
+      description.appendChild(globalScope.createBeastCompanionTabletopCard());
+    }
+    // 刃之魔契、武藝（真力駐拳）：傷害類型下拉與角色卡的選擇是同一個欄位。
+    const damageTypeChoice = globalScope.getFeatureWeaponDamageTypeChoice?.(option.featureId);
+    if (damageTypeChoice) {
+      description.appendChild(globalScope.createWeaponDamageTypePicker(damageTypeChoice, "weapon-damage-type-picker tabletop-weapon-damage-type"));
+    }
+    if (option.druidOperation || option.beastActionId) {
+      globalScope.TabletopDruid?.appendActionControl?.(description, option);
+      return description;
+    }
+    if (option.magicItemAction) {
+      appendMagicItemActionControl(description, option);
+      return description;
+    }
+    if (option.stateId && globalScope.TabletopStates?.appendActionControl(description, option.stateId)) return description;
+    if (option.featureId) appendFontOfMagicControl(description, option);
+    const resource = getActionResourceState(option);
+    // 自訂子職的按鈕扣的資源還沒有（例如職業資源要更高等級才有）：照樣寫出來，但不能用。
+    if (!resource && option.userFeature && option.resourceKey) {
+      const control = createElement("div", "tabletop-action-resource-control");
+      const useButton = createElement("button", "tabletop-compact-button tabletop-action-resource-use", "使用能力");
+      useButton.type = "button";
+      useButton.disabled = true;
+      control.append(createElement("span", "tabletop-action-resource-status", `還沒有${option.resourceLabel || "這項資源"}`), useButton);
+      description.appendChild(control);
+      return description;
+    }
+    if (resource) {
+      const control = createElement("div", "tabletop-action-resource-control");
+      const status = createElement(
+        "span",
+        "tabletop-action-resource-status",
+        `消耗 ${formatResourceCost(resource)} · 剩餘 ${resource.remaining}/${resource.maximum}`
+      );
+      const useButton = createElement(
+        "button",
+        "tabletop-compact-button tabletop-action-resource-use",
+        "使用能力"
+      );
+      useButton.type = "button";
+      useButton.disabled = resource.remaining < resource.cost;
+      useButton.setAttribute(
+        "aria-label",
+        resource.remaining < resource.cost
+          ? `${option.label}；${resource.label}${resource.remaining < 1 ? "已耗盡" : "不夠"}`
+          : `使用${option.label}；將消耗 ${formatResourceCost(resource)}，剩餘 ${resource.remaining}/${resource.maximum}`
+      );
+      useButton.addEventListener("click", () => requestActionResourceUse(option, useButton));
+      control.appendChild(status);
+      if (option.resourceKey === "bard-inspiration" && option.key === "dynamic-bonus-class-r7asqs" && (getClassEntry("bard", { blank: 0 })?.level ?? 0) >= 5) {
+        const restoreButton = createElement("button", "tabletop-compact-button", "激勵之源");
+        restoreButton.type = "button";
+        restoreButton.disabled = resource.remaining >= resource.maximum || !getInspirationSlots().length;
+        restoreButton.addEventListener("click", () => restoreInspiration(option, restoreButton));
+        control.appendChild(restoreButton);
+      }
+      // 卓越激勵（18 級）：擲先攻時剩餘不到 2 次，恢復到 2 次（次數上限不到 2 時恢復到上限）。
+      if (option.resourceKey === "bard-inspiration" && option.key === "dynamic-bonus-class-r7asqs"
+        && getClassEntry("bard")
+        && globalScope.hasClassFeature?.("bard", "bard-superior-inspiration", getClassEntry("bard", { blank: 0 }).level)) {
+        const superiorButton = createElement("button", "tabletop-compact-button", "卓越激勵");
+        superiorButton.type = "button";
+        superiorButton.disabled = resource.remaining >= Math.min(2, resource.maximum);
+        superiorButton.title = "擲先攻時恢復吟遊詩人激勵到 2 次";
+        superiorButton.addEventListener("click", () => restoreSuperiorInspiration(option));
+        control.appendChild(superiorButton);
+      }
+      control.appendChild(useButton);
+      description.appendChild(control);
+    }
+    return description;
+  }
+
+  // ── 魔力泉湧（術士）的轉換視窗（規劃 21.22）：說明下方「術法點 剩餘 4/7［轉換］」，視窗分兩區——
+  // 法術位 → 術法點（無需動作）、術法點 → 法術位（附贈動作）；按下去就扣、就加，訊息只留在視窗最下面一行。
+  // 規則與狀態都在 TabletopMode（getFontOfMagicContext、convertSpellSlotToPoints、createSpellSlotFromPoints）。
+  const FONT_OF_MAGIC_RING_NAMES = Object.freeze(["", "一環", "二環", "三環", "四環", "五環", "六環", "七環", "八環", "九環"]);
+  let fontOfMagicOpen = false;
+
+  function appendFontOfMagicControl(description, option) {
+    const context = globalScope.TabletopMode?.getFontOfMagicContext?.();
+    if (!context?.available || context.featureId !== option.featureId) return;
+    const control = createElement("div", "tabletop-action-resource-control tabletop-font-of-magic-control");
+    control.appendChild(createElement("span", "tabletop-action-resource-status", `${context.label} 剩餘 ${context.remaining}/${context.maximum}`));
+    const button = createElement("button", "tabletop-compact-button tabletop-action-resource-use", "轉換");
+    button.type = "button";
+    button.setAttribute("aria-label", `開啟${option.label}的轉換視窗；${context.label}剩餘 ${context.remaining}/${context.maximum}`);
+    button.addEventListener("click", () => openFontOfMagic(option.label, button));
+    control.appendChild(button);
+    description.appendChild(control);
+  }
+
+  function createFontOfMagicRow({ key, ring, text, details, warning = "", reason = "", verb, onClick }) {
+    const row = createElement("div", `tabletop-font-of-magic__row${reason ? " is-disabled" : ""}`);
+    const main = createElement("div", "tabletop-font-of-magic__main");
+    main.appendChild(createElement("span", "", text));
+    const detail = createElement("small", reason ? "tabletop-font-of-magic__reason" : "");
+    if (reason) detail.textContent = reason;
+    else details.forEach(part => detail.appendChild(part.strong ? createElement("strong", "", part.text) : document.createTextNode(part.text)));
+    main.appendChild(detail);
+    if (warning && !reason) main.appendChild(createElement("small", "tabletop-font-of-magic__warning", warning));
+    const button = createElement("button", "tabletop-compact-button tabletop-font-of-magic__button", verb);
+    button.type = "button";
+    button.disabled = Boolean(reason);
+    button.dataset.fontOfMagic = key;
+    button.setAttribute("aria-label", `${text}${reason ? `；${reason}` : ""}`);
+    button.addEventListener("click", () => onClick(button));
+    row.append(createElement("span", "tabletop-font-of-magic__ring", ring), main, button);
+    return row;
+  }
+
+  // 轉換確認視窗的內文：「三環法術位 −1」／「術法點 5 → 7（滿了，浪費 1 點）」，會浪費時再接警示段落。
+  function createFontOfMagicConfirm(ring, context, row) {
+    const body = createElement("div", "tabletop-font-of-magic-confirm");
+    body.append(createElement("p", "", `${ring}法術位 −1`),
+      createElement("p", "", `${context.label} ${context.remaining} → ${row.after}${row.wasted ? `（滿了，浪費 ${row.wasted} 點）` : ""}`));
+    if (row.wasted) {
+      const warning = createElement("div", "tabletop-font-of-magic-confirm__warning");
+      const readings = createElement("ul");
+      readings.append(createElement("li", "", "可以轉，多的點數作廢"), createElement("li", "", "不能轉"));
+      warning.append(createElement("p", "", `⚠ 規則寫『${context.label}不能超過上限』，這句有兩種讀法：`), readings,
+        createElement("p", "", "每一桌的判法都不同，按鈕轉換之前，先詢問你的 DM。"));
+      body.appendChild(warning);
+    }
+    return body;
+  }
+
+  function createFontOfMagicSection(title, actionLabel) {
+    const section = createElement("section", "tabletop-font-of-magic__section");
+    const heading = createElement("h3", "", title);
+    heading.appendChild(createElement("span", "tabletop-font-of-magic__action", actionLabel));
+    section.appendChild(heading);
+    return section;
+  }
+
+  async function openFontOfMagic(title, trigger) {
+    const mode = globalScope.TabletopMode;
+    if (fontOfMagicOpen || !mode?.getFontOfMagicContext?.().available) return;
+    fontOfMagicOpen = true;
+    const content = createElement("div", "tabletop-font-of-magic");
+    const status = createElement("p", "tabletop-font-of-magic__status");
+    status.setAttribute("role", "status");
+    status.hidden = true;
+    let busy = false;
+    const show = (text, tone) => {
+      status.textContent = text;
+      status.classList.toggle("is-error", tone === "error");
+      status.hidden = false;
+    };
+    const run = async (button, action) => {
+      if (busy) return;
+      busy = true;
+      try {
+        const result = await action();
+        if (result) show(result.ok ? result.message : result.reason, result.ok ? "success" : "error");
+      } finally {
+        busy = false;
+        render(button.dataset.fontOfMagic);
+      }
+    };
+    const render = focusKey => {
+      const context = mode.getFontOfMagicContext();
+      if (!context.available) {
+        content.replaceChildren(createElement("p", "", "目前沒有魔力泉湧。"), status);
+        return;
+      }
+      const points = createElement("p", "tabletop-font-of-magic__points");
+      points.append(createElement("span", "", context.label), createElement("b", "", `${context.remaining}／${context.maximum}`),
+        createElement("small", "", `上限 ${context.maximum} 點（${context.className} ${context.level} 級）`));
+      const intro = createElement("ul", "tabletop-font-of-magic__intro");
+      intro.append(
+        createElement("li", "", `${context.label}最多 ${context.maximum} 點，長休後回滿。`),
+        createElement("li", "", "法術位換點數：幾環換幾點，不用動作。"),
+        createElement("li", "", `點數換法術位：用附贈動作，照下表扣點，最高 ${context.maxCreateLevel} 環；換來的法術位長休後消失。`));
+
+      const toPoints = createFontOfMagicSection(`法術位 → ${context.label}`, "無需動作");
+      context.toPoints.forEach(row => {
+        const ring = FONT_OF_MAGIC_RING_NAMES[row.level];
+        // 兼職（C7）：契約法術位那一列（「契約魔法」卡）寫「契約法術位」。
+        const slotName = row.pact ? "契約法術位" : "法術位";
+        const slots = `${slotName}剩 ${row.slotRemaining}/${row.slotTotal}${row.createdRemaining ? `＋臨時 ${row.createdRemaining}・先用臨時的` : ""}`;
+        toPoints.appendChild(createFontOfMagicRow({
+          key: `points-${row.pact ? "pact-" : ""}${row.level}`, ring, verb: "轉換",
+          text: `用 1 個${ring}${slotName} → +${row.level} 點`,
+          reason: row.remaining ? "" : `${ring}${slotName}都用完了`,
+          details: row.wasted
+            ? [{ text: `${slots}・換後 ${row.after}/${context.maximum} 點，` }, { text: `浪費 ${row.wasted} 點`, strong: true }]
+            : [{ text: `${slots}・換後 ${row.after}/${context.maximum} 點` }],
+          warning: row.wasted ? "⚠ 點數溢出能否轉換，請問DM" : "",
+          onClick: button => run(button, async () => {
+            // 只有會浪費點數時先確認：前兩行是變化，空一行後整段警示（規則的兩種讀法，請先問 DM）。
+            if (row.wasted) {
+              const confirmed = await globalScope.AppDialog.showContent({
+                title: `${ring}${slotName}換點數`, trigger: button, cancelLabel: "取消", confirmLabel: "轉換",
+                content: createFontOfMagicConfirm(`${ring}${row.pact ? "契約" : ""}`, context, row)
+              });
+              if (!confirmed) return null;
+            }
+            return mode.convertSpellSlotToPoints(row.level, { pact: Boolean(row.pact) });
+          })
+        }));
+      });
+      if (!context.toPoints.length) toPoints.appendChild(createElement("p", "tabletop-font-of-magic__note", "角色目前沒有法術位。"));
+
+      const toSlots = createFontOfMagicSection(`${context.label} → 法術位`, "附贈動作");
+      context.toSlots.forEach(row => {
+        const ring = FONT_OF_MAGIC_RING_NAMES[row.level];
+        const reason = !row.levelMet ? `${context.className} ${row.minLevel} 級起（目前 ${context.level} 級）`
+          : !row.affordable ? `${context.label}不夠（要 ${row.cost} 點，剩 ${context.remaining} 點）`
+            : !row.hasRow ? `角色沒有${ring}法術位`
+              : !row.fillsUsed && row.full ? "臨時法術位已達上限" : "";
+        toSlots.appendChild(createFontOfMagicRow({
+          key: `slot-${row.level}`, ring, verb: "生成", reason,
+          text: `花 ${row.cost} 點 → 1 個${ring}法術位`,
+          details: [{ text: `${context.className} ${row.minLevel} 級起・換後剩 ${context.remaining - row.cost}/${context.maximum} 點・${row.fillsUsed ? "補回 1 格已用的" : "多 1 格臨時的"}` }],
+          onClick: button => run(button, async () => mode.createSpellSlotFromPoints(row.level))
+        }));
+      });
+      content.replaceChildren(points, intro, toPoints, toSlots, status);
+      if (focusKey) {
+        const target = content.querySelector(`[data-font-of-magic="${focusKey}"]`);
+        if (target && !target.disabled) target.focus({ preventScroll: true });
+        else content.closest(".app-dialog__surface")?.querySelector(".app-dialog__button--primary")?.focus({ preventScroll: true });
+      }
+    };
+    render();
+    try {
+      await globalScope.AppDialog.showContent({ title, content, confirmLabel: "完成", trigger, allowNested: true, variant: "font-of-magic" });
+    } finally {
+      fontOfMagicOpen = false;
+    }
+    // 轉換後行動頁重畫過，原本的按鈕已換新：焦點回到新的「轉換」。
+    if (!trigger.isConnected) requestAnimationFrame(() => {
+      if (!document.querySelector(".app-dialog")) document.querySelector(".tabletop-font-of-magic-control .tabletop-action-resource-use")?.focus({ preventScroll: true });
+    });
+  }
+
+  function getCharacterResourceSpecs() {
+    if (typeof globalScope.getCharacterResourceSpecs !== "function") return [];
+    // 同 tabletop-mode.js 的 getRestContext：職業資源逐一看各職業的職業等級（classEntries，兼職 C7），level 是總等級
+    // （種族、熟練加值；沒選職業時照等級欄，空白時是空字串）。
+    const classEntries = globalScope.getCharacterClassEntries?.() || [];
+    return globalScope.getCharacterResourceSpecs({
+      className: classEntries[0]?.classId || "",
+      classEntries,
+      race: document.getElementById("race")?.value || "",
+      level: globalScope.getCharacterTotalLevel?.(null, { withoutClass: true, blank: "" }) ?? "",
+      wisdomScore: (globalScope.getEffectiveAbilityValue?.("wis") ?? document.getElementById("wis")?.value) || "10",
+      charismaScore: (globalScope.getEffectiveAbilityValue?.("cha") ?? document.getElementById("cha")?.value) || "10",
+      // 荒野形態時熟練加值依變身時的選擇（TabletopMode.getMagicEffects）。
+      proficiencyBonus: globalScope.getProficiencyBonus?.(globalScope.TabletopMode?.getMagicEffects?.() || undefined)
+    });
+  }
+
+  // 「1 次引導神力」「2 點專注點」（點數池一次可以扣好幾點，次數一律 1 次）。
+  function formatResourceCost(resource) {
+    return `${resource.cost} ${resource.points ? "點" : "次"}${resource.label}`;
+  }
+
+  // 按鈕扣的資源：{ kind, key, label, maximum, remaining, cost（這次扣幾，點數池才可能大於 1）, points（點數池） }；沒有時 null。
+  function getActionResourceState(option) {
+    const key = String(option?.resourceKey || "").trim();
+    if (!key) return null;
+
+    const canonicalContainer = document.getElementById(key);
+    if (canonicalContainer) {
+      const inputs = Array.from(canonicalContainer.querySelectorAll('input[type="checkbox"]'))
+        .filter(input => !input.disabled && !input.hidden);
+      if (!inputs.length) return null;
+      return {
+        kind: "canonical",
+        key,
+        label: canonicalContainer.getAttribute("aria-label") || option.label,
+        maximum: inputs.length,
+        remaining: inputs.filter(input => !input.checked).length,
+        cost: 1,
+        points: false
+      };
+    }
+
+    const spec = getCharacterResourceSpecs().find(candidate => candidate.key === key);
+    if (!spec || (spec.kind !== "uses" && spec.kind !== "points") || !Number.isInteger(spec.maximum) || spec.maximum < 1) return null;
+    const points = spec.kind === "points";
+    const spent = Math.min(
+      spec.maximum,
+      Math.max(0, globalScope.TabletopMode?.getBuiltInResourceSpent?.(key) || 0)
+    );
+    return {
+      kind: "stored",
+      key,
+      label: spec.label,
+      maximum: spec.maximum,
+      remaining: spec.maximum - spent,
+      // 點數池（自訂子職按鈕扣專注點、術法點…）一次扣 resourceCost 點（1～5）；次數類一律 1。
+      cost: points ? Math.min(5, Math.max(1, Number.parseInt(option.resourceCost, 10) || 1)) : 1,
+      points,
+      recovery: spec.recovery
+    };
+  }
+
+  function consumeActionResource(option, { deferUpdate = false } = {}) {
+    const resource = getActionResourceState(option);
+    if (!resource || resource.remaining < resource.cost) return null;
+
+    let changedControl = null;
+    if (resource.kind === "canonical") {
+      const input = Array.from(document.querySelectorAll(`#${resource.key} input[type="checkbox"]`))
+        .find(candidate => !candidate.disabled && !candidate.hidden && !candidate.checked);
+      if (!input || typeof globalScope.TabletopResources?.setCanonicalCheckbox !== "function") return null;
+      if (deferUpdate) {
+        input.checked = true;
+        changedControl = input;
+      } else globalScope.TabletopResources.setCanonicalCheckbox(input, true);
+    } else if (!globalScope.TabletopMode?.setBuiltInResourceSpent?.(
+      resource.key,
+      resource.maximum - resource.remaining + resource.cost,
+      resource.maximum,
+      { silent: deferUpdate }
+    )) {
+      return null;
+    }
+
+    return { ...getActionResourceState(option), changedControl };
+  }
+
+  // 兼職（C7，決定 38）：「契約魔法」卡的契約法術位也能用（pact: true，排在最後）。
+  function getInspirationSlots() {
+    const pactGroup = globalScope.TabletopMode?.getCanonicalPactSlotGroup?.();
+    return [...(globalScope.TabletopMode?.getCanonicalSpellSlotGroups?.() || []), ...(pactGroup ? [pactGroup] : [])].flatMap(group => {
+      const available = group.controls.filter(control => !control.checked && !control.disabled);
+      return available.length ? [{ level: group.level, pact: Boolean(group.pact), id: available[0].id, remaining: available.length }] : [];
+    });
+  }
+
+  async function restoreInspiration(option, trigger) {
+    const slots = getInspirationSlots();
+    const resource = getActionResourceState(option);
+    if (!slots.length || !resource || resource.remaining >= resource.maximum) return;
+    let select;
+    const result = await globalScope.AppDialog.showContent({
+      title: "激勵之源", message: "消耗 1 個法術位，恢復 1 次吟遊詩人激勵。",
+      cancelLabel: "取消", confirmLabel: "消耗並恢復", trigger,
+      renderContent(body) {
+        const label = createElement("label", "", "選擇法術位 ");
+        select = document.createElement("select");
+        select.dataset.stateTransient = "true";
+        slots.forEach(slot => {
+          const item = createElement("option", "", `${slot.pact ? "契約法術位 " : ""}${slot.level} 環（剩餘 ${slot.remaining}）`);
+          item.value = slot.id;
+          select.appendChild(item);
+        });
+        label.appendChild(select);
+        body.appendChild(label);
+      }
+    });
+    if (!result) return;
+    const current = getActionResourceState(option);
+    const available = getInspirationSlots().find(slot => slot.id === select.value);
+    if ((getClassEntry("bard", { blank: 0 })?.level ?? 0) < 5 || !available || !current || current.remaining >= current.maximum) {
+      globalScope.AppDialog?.notify("資源已變更，未消耗法術位。", { tone: "error" });
+      return;
+    }
+    const slotInput = document.getElementById(available.id);
+    if (current.kind === "canonical") {
+      const spent = Array.from(document.querySelectorAll(`#${current.key} input[type="checkbox"]`)).find(input => input.checked && !input.disabled && !input.hidden);
+      if (!spent) return;
+      globalScope.TabletopResources.setCanonicalCheckbox(spent, false);
+    } else {
+      globalScope.TabletopMode.setBuiltInResourceSpent(current.key, current.maximum - current.remaining - 1, current.maximum);
+    }
+    globalScope.TabletopResources.setCanonicalCheckbox(slotInput, true);
+    globalScope.AppDialog?.notify(`已消耗 ${available.level} 環${available.pact ? "契約" : ""}法術位，恢復 1 次吟遊詩人激勵。`, { tone: "success" });
+    renderActionPanel(currentMode);
+  }
+
+  function restoreSuperiorInspiration(option) {
+    const current = getActionResourceState(option);
+    const target = current ? Math.min(2, current.maximum) : 0;
+    if (!current || current.remaining >= target) return;
+    if (current.kind === "canonical") {
+      const spent = Array.from(document.querySelectorAll(`#${current.key} input[type="checkbox"]`)).filter(input => input.checked && !input.disabled && !input.hidden);
+      spent.slice(0, target - current.remaining).forEach(input => globalScope.TabletopResources.setCanonicalCheckbox(input, false));
+    } else {
+      globalScope.TabletopMode.setBuiltInResourceSpent(current.key, current.maximum - target, current.maximum);
+    }
+    globalScope.AppDialog?.notify(`卓越激勵：吟遊詩人激勵恢復到 ${target} 次。`, { tone: "success" });
+    renderActionPanel(currentMode);
+  }
+
+  async function requestActionResourceUse(option, trigger) {
+    const resource = getActionResourceState(option);
+    if (!resource || resource.remaining < resource.cost || typeof globalScope.AppDialog?.requestDecision !== "function") return;
+    // 自訂內容的按鈕有骰式時，確認文字先寫出會擲什麼；扣成功之後才擲。
+    // 精簡寫法（規劃 21.18，全站的「使用能力」一致）：「消耗 2 點專注點（6 → 4），擲 1d8+6。」；擲不了時「…；沒有法術命中加值，不會擲骰。」
+    const describeDice = action => action.userContent && action.dice ? globalScope.UserContent?.describeActionDice?.(action) || null : null;
+    const userDice = describeDice(option);
+    const openedMode = currentMode;
+    const actionToken = (action, pool, dice) => JSON.stringify([action.key, action.label, action.while, action.dice,
+      pool.key, pool.label, pool.points, pool.remaining, pool.cost, dice?.ok, dice?.text]);
+    // 選項庫與超魔法的小卡有自己的資格預檢，沒有正常動作清單的 preferenceKey。
+    const expected = option.userContent && option.preferenceKey ? actionToken(option, resource, userDice) : null;
+    const spend = `消耗 ${formatResourceCost(resource)}（${resource.remaining} → ${resource.remaining - resource.cost}）`;
+    const confirmed = await globalScope.AppDialog.requestDecision({
+      title: `使用${option.label}`,
+      message: `${spend}${userDice ? `${userDice.ok ? "，" : "；"}${userDice.text}` : ""}。`,
+      cancelLabel: "取消",
+      confirmLabel: "使用能力",
+      dismissOnBackdrop: false,
+      trigger
+    });
+    if (!confirmed) return;
+
+    let canSpend = true;
+    if (expected) {
+      const currentOption = getModeOptionSet(openedMode).visible.find(action => action.preferenceKey === option.preferenceKey);
+      const currentResource = currentOption && getActionResourceState(currentOption);
+      canSpend = Boolean(currentResource && currentResource.remaining >= currentResource.cost);
+      if (!currentOption || (canSpend && actionToken(currentOption, currentResource, describeDice(currentOption)) !== expected)) {
+        globalScope.AppDialog?.notify("能力已變更或不再可用。這次沒有消耗資源，也沒有擲骰。", { tone: "warning" });
+        renderActionPanel(currentMode);
+        return;
+      }
+      option = currentOption;
+    }
+
+    const remainingResource = canSpend ? consumeActionResource(option) : null;
+    if (!remainingResource) {
+      globalScope.AppDialog?.notify("資源已變更或已耗盡，未消耗任何次數。", { tone: "error" });
+      renderActionPanel(currentMode);
+      return;
+    }
+    globalScope.AppDialog?.notify(
+      `已使用${option.label}；${remainingResource.label}剩餘 ${remainingResource.remaining}/${remainingResource.maximum}。`,
+      { tone: "success" }
+    );
+    if (userDice) globalScope.UserContent.rollUserDice(option.dice, option.label, option);
+    if (option.resourceKey === "monk-uncanny-metabolism") {
+      const focus = getCharacterResourceSpecs().find(spec => spec.key === "monk-focus-points");
+      if (focus) globalScope.TabletopMode.setBuiltInResourceSpent(focus.key, 0, focus.maximum);
+    }
+    // 高等神聖干預：消耗神聖干預並擲 2d4，結果記成要等待的長休次數（長休的處理在 TabletopMode.commitRest）。
+    if (option.key === "dynamic-action-cleric-curated-greater-divine-intervention") {
+      const lockout = getCharacterResourceSpecs().find(spec => spec.key === "cleric-greater-divine-intervention");
+      const rolled = lockout && globalScope.DiceRoller?.isEnabled?.()
+        ? globalScope.DiceRoller.rollExpression("2d4", { label: "高等神聖干預：等待的長休次數" })
+        : null;
+      if (lockout && Number.isInteger(rolled?.total)) {
+        globalScope.TabletopMode.setBuiltInResourceSpent(lockout.key, rolled.total, lockout.maximum);
+        globalScope.AppDialog?.notify(`高等神聖干預：擲出 ${rolled.total}，要完成 ${rolled.total} 次長休才能再次使用神聖干預。`, { tone: "success" });
+      } else if (lockout) {
+        globalScope.AppDialog?.notify("請手動擲 2d4，在資源區的「高等神聖干預（等待長休）」勾選同樣的格數。", { tone: "warning" });
+      }
+    }
+    // 持久狂暴：擲先攻時恢復所有已消耗的狂暴次數。
+    if (option.resourceKey === "barbarian-persistent-rage") {
+      const rage = getCharacterResourceSpecs().find(spec => spec.key === "barbarian-rage");
+      if (rage) globalScope.TabletopMode.setBuiltInResourceSpent(rage.key, 0, rage.maximum);
+    }
+    if (option.resourceKey === "monk-wholeness") {
+      // 武僧的職業等級（等級未填時 0 級）。
+      const level = getClassEntry("monk", { blank: 0 })?.level ?? 0;
+      const die = globalScope.getMonkMartialArtsDieByLevel(level);
+      const wisdom = globalScope.calculateAbilityModifier((globalScope.getEffectiveAbilityValue?.("wis") ?? document.getElementById("wis")?.value) || "10");
+      const expression = `${die}${wisdom >= 0 ? "+" : ""}${wisdom}`;
+      if (globalScope.DiceRoller?.isEnabled?.()) {
+        globalScope.DiceRoller.rollExpressionsInModal([
+          { expression, label: "混元體恢復生命值", min: 1, detail: "結果已計入「最少恢復 1 點生命值」。" }
+        ], { title: "混元體", trigger: document.getElementById("tabletop-action-tab-bonus") });
+      } else {
+        globalScope.AppDialog?.notify(`混元體：請手動擲 ${expression}，最少恢復 1 點生命值。`, { tone: "warning" });
+      }
+    }
+    // 回氣：擲 1d10 + 戰士等級，結果直接恢復生命值（不超過上限）。
+    if (option.resourceKey === "fighter-second-wind") {
+      const expression = `1d10+${getClassEntry("fighter")?.level || 1}`;
+      const rolled = globalScope.DiceRoller?.isEnabled?.()
+        ? globalScope.DiceRoller.rollExpressionsInModal([
+          { expression, label: "回氣恢復生命值", detail: "結果已恢復到目前生命值（不超過上限）。" }
+        ], { title: "回氣", trigger: document.getElementById("tabletop-action-tab-bonus") })
+        : null;
+      const healed = rolled?.ok ? globalScope.TabletopMode?.restoreHitPoints?.(rolled.results?.[0]?.total, { sourceLabel: "回氣" }) : null;
+      if (!healed?.ok) {
+        globalScope.AppDialog?.notify(rolled?.ok
+          ? "回氣：生命值資料無法自動更新，請依擲骰結果手動恢復生命值。"
+          : `回氣：請手動擲 ${expression}，並恢復生命值。`, { tone: "warning", duration: 7200 });
+      }
+    }
+    // 不知疲倦：擲 1d8 + 感知調整值（至少 1 點），結果直接成為臨時生命值（和既有的取較高者）。
+    if (option.resourceKey === "ranger-tireless") {
+      const wisdom = globalScope.calculateAbilityModifier((globalScope.getEffectiveAbilityValue?.("wis") ?? document.getElementById("wis")?.value) || "10");
+      const expression = `1d8${wisdom >= 0 ? "+" : ""}${wisdom}`;
+      const rolled = globalScope.DiceRoller?.isEnabled?.()
+        ? globalScope.DiceRoller.rollExpressionsInModal([
+          { expression, label: "不知疲倦臨時生命值", min: 1, detail: "結果已計入「至少 1 點」，並已設為臨時生命值（與既有值取較高者）。" }
+        ], { title: "不知疲倦", trigger: document.getElementById("tabletop-action-tab-action") })
+        : null;
+      const applied = rolled?.ok ? globalScope.TabletopMode?.grantTemporaryHitPoints?.(rolled.results?.[0]?.total, { sourceLabel: "不知疲倦：" }) : null;
+      if (!applied?.ok) {
+        globalScope.AppDialog?.notify(`不知疲倦：請手動擲 ${expression}（至少 1 點），並設定臨時生命值。`, { tone: "warning", duration: 7200 });
+      }
+    }
+    renderActionPanel(currentMode);
+  }
+
+  function appendCraftingAction(description, featureId) {
+    const feature = (globalScope.UserContent?.getCraftingFeatures?.() || []).find(item => item.featureId === featureId);
+    if (!feature) return;
+    if (!feature.options.length) {
+      description.append(createElement("p", "", "還沒有可製作的方案。請在職業能力中選擇方案。"));
+      return;
+    }
+    const button = createElement("button", "tabletop-compact-button tabletop-primary-button", "製作成品");
+    button.type = "button";
+    button.addEventListener("click", () => void openCraftingDialog(featureId, button));
+    description.append(button);
+  }
+
+  async function openCraftingDialog(featureId, trigger) {
+    if (globalScope.SHARE_MODE === true) return;
+    const feature = (globalScope.UserContent?.getCraftingFeatures?.() || []).find(item => item.featureId === featureId);
+    if (!feature?.options.length) return;
+    const toastVariant = "crafted-item-created";
+    globalScope.AppDialog.dismissToasts?.({ variant: toastVariant });
+    const mode = globalScope.TabletopMode;
+    const inventory = globalScope.Inventory;
+    const entries = inventory.entries();
+    const owned = entries.filter(entry => entry.crafted?.featureId === featureId);
+    const atLimit = owned.length === feature.limit;
+    const content = createElement("div", "tabletop-rest-dialog");
+    content.append(createElement("p", "", `${feature.className}・${feature.featureName}`),
+      createElement("p", "", `目前成品 ${owned.length}／上限 ${feature.limit} 件`));
+    const scheme = document.createElement("select");
+    scheme.dataset.stateTransient = "true";
+    scheme.setAttribute("aria-label", "方案");
+    feature.options.forEach(option => {
+      scheme.add(new Option(`${option.name}・${option.templateName}${option.available ? "" : "（找不到模板）"}`, option.optionId));
+    });
+    scheme.value = (feature.options.find(option => option.available) || feature.options[0]).optionId;
+    const schemeLabel = createElement("label", "", "方案 ");
+    schemeLabel.append(scheme);
+    content.append(schemeLabel, createElement("p", "", feature.expiry === "nextLongRest" ? "下次長休時消失。" : "長休不移除。"));
+    const replace = document.createElement("select");
+    replace.dataset.stateTransient = "true";
+    replace.setAttribute("aria-label", "要替換的成品");
+    if (atLimit) {
+      replace.add(new Option("請選擇", ""));
+      owned.forEach((entry, index) => replace.add(new Option(`第 ${index + 1} 件　${mode.describeCraftedItem(entry, entries)}`, entry.uid)));
+      const replaceLabel = createElement("label", "", "要替換的成品 ");
+      replaceLabel.append(replace);
+      content.append(createElement("p", "", `已達上限（${feature.limit} 件）。請選擇要替換的成品。`), replaceLabel);
+    }
+    const preview = createElement("div", "");
+    preview.setAttribute("role", "status");
+    const error = createElement("p", "tabletop-field-error");
+    error.setAttribute("role", "alert");
+    content.append(preview, error);
+    let expected;
+    function renderPreview() {
+      expected = mode.getCraftingPreview(featureId, scheme.value, replace.value);
+      error.textContent = "";
+      preview.replaceChildren();
+      if (!expected.ok) {
+        if (!(atLimit && !replace.value)) preview.append(createElement("p", "", expected.reason));
+        return;
+      }
+      for (const item of mode.describeCraftedRemoval(expected.plan)) {
+        preview.append(createElement("p", "", `移除 ${item.label}。`));
+        item.contents.forEach(text => preview.append(createElement("p", "", `${text}。`)));
+      }
+      preview.append(createElement("p", "", `加入 ${inventory.getLabel(expected.plan.created)} ×1。`));
+    }
+    scheme.addEventListener("change", renderPreview);
+    replace.addEventListener("change", renderPreview);
+    renderPreview();
+    const result = await globalScope.AppDialog.showContent({
+      title: "製作成品", content, trigger, cancelLabel: "取消", confirmLabel: atLimit ? "替換並製作" : "製作",
+      initialFocus: "cancel", dismissOnBackdrop: false,
+      resolveConfirm() {
+        const committed = expected.ok ? mode.commitCraftingItem(featureId, scheme.value, replace.value, expected.token) : expected;
+        if (!committed.ok) {
+          error.textContent = committed.reason;
+          return false;
+        }
+        return committed;
+      }
+    });
+    if (result?.ok) globalScope.AppDialog.notify(`已製作${inventory.getLabel(result.item)}，放入物品欄。`, { tone: "success", variant: toastVariant });
+  }
+
+  function appendInventoryOperationChoice(content, name) {
+    const label = createElement("label", "tabletop-cast-form__field");
+    const select = document.createElement("select");
+    select.dataset.stateTransient = "true";
+    select.setAttribute("aria-label", name);
+    label.append(createElement("span", "", name), select);
+    content.append(label);
+    return select;
+  }
+
+  function setInventoryOperationChoices(select, options) {
+    select.replaceChildren(new Option("請選擇", ""), ...options);
+    select.disabled = !options.length;
+  }
+
+  async function openAlchemyDialog(featureId, trigger, notice = "") {
+    const mode = globalScope.TabletopMode;
+    const context = mode.getAlchemyContext(featureId);
+    const variant = "alchemy-prepared";
+    globalScope.AppDialog.dismissToasts?.({ variant });
+    if (!context) {
+      if (notice) globalScope.AppDialog.notify(notice, { tone: "warning", passive: true, variant });
+      return;
+    }
+    const content = createElement("div", "tabletop-cast-form");
+    const recipe = appendInventoryOperationChoice(content, "方案");
+    const slot = appendInventoryOperationChoice(content, "法術位");
+    setInventoryOperationChoices(recipe, context.options.map(option => new Option(`${option.name}・${option.templateName}`, option.optionId)));
+    setInventoryOperationChoices(slot, context.slots.map(option => new Option(`${option.label}（剩 ${option.remaining} 格）`, option.id)));
+    if (context.excludesMissing) content.append(createElement("p", "tabletop-field-help", "找不到模板的方案不會參與本次調製。"));
+    const summary = createElement("div");
+    summary.setAttribute("role", "status");
+    const error = createElement("p", "tabletop-field-error", notice);
+    error.setAttribute("role", "alert");
+    content.append(summary, error);
+    let preview;
+    let dialog;
+    function render() {
+      preview = mode.getAlchemyPreview(context, recipe.value, slot.value);
+      dialog.setConfirmDisabled(!preview.ok);
+      summary.replaceChildren();
+      if (!preview.ok) { summary.textContent = preview.reason; return; }
+      summary.append(createElement("p", "", `消耗${preview.slot.label}法術位 1 格，將${preview.label} ×1 放入物品欄。`));
+      if (context.feature.expiry === "nextLongRest") summary.append(createElement("p", "", "這瓶會在下次長休時消失。"));
+    }
+    [recipe, slot].forEach(input => input.addEventListener("change", () => { error.textContent = ""; render(); }));
+    const pending = globalScope.AppDialog.showContent({ title: "指定調製", trigger, initialFocus: "cancel", dismissOnBackdrop: false,
+      cancelLabel: "取消", confirmLabel: "調製", confirmDisabled: true,
+      renderContent(body, controls) { dialog = controls; body.append(content); },
+      resolveConfirm() {
+        if (!preview?.ok) return false;
+        const result = mode.commitAlchemy(featureId, recipe.value, slot.value, preview.token);
+        if (result.ok || result.stale) return result;
+        error.textContent = result.reason;
+        return false;
+      }
+    });
+    render();
+    const result = await pending;
+    if (result?.stale) await openAlchemyDialog(featureId, trigger, result.reason);
+    else if (result?.ok) globalScope.AppDialog.notify(`已消耗${result.slot.label}法術位 1 格，調製${result.label}並放入物品欄。`,
+      { tone: "success", passive: true, variant });
+  }
+
+  async function openChargeConversionDialog(featureId, trigger) {
+    const mode = globalScope.TabletopMode;
+    let context = mode.getChargeConversionContext(featureId);
+    if (!context) return;
+    const variant = "crafted-item-charge";
+    globalScope.AppDialog.dismissToasts?.({ variant });
+
+    const content = createElement("div", "tabletop-cast-form");
+    const item = appendInventoryOperationChoice(content, "成品");
+    const pool = appendInventoryOperationChoice(content, "充能池");
+    const slot = appendInventoryOperationChoice(content, "法術位");
+    const status = createElement("p");
+    status.setAttribute("role", "status");
+    const error = createElement("p", "tabletop-field-error");
+    error.setAttribute("role", "alert");
+    content.append(status, error);
+    let dialog;
+    let expected;
+
+    function updatePools() {
+      const target = context?.targets.find(choice => choice.entry.uid === item.value);
+      setInventoryOperationChoices(pool, (target?.pools || []).map(option => new Option(`${option.label}（${option.left}／${option.max}）`, option.id)));
+    }
+    function updatePreview() {
+      expected = mode.getChargeConversionPreview(context, item.value, pool.value, slot.value);
+      dialog.setActionDisabled(1, !expected.ok);
+      if (expected.ok) {
+        status.textContent = `消耗${expected.slot.label}法術位 1 格。${describeChargeIncrease(expected)}（上限 ${expected.pool.max}）。`;
+      } else {
+        status.textContent = context && (!context.targets.length || !context.slots.length || item.value) ? expected.reason : "";
+      }
+    }
+    function resetChoices() {
+      setInventoryOperationChoices(item, (context?.targets || []).map(option => new Option(option.label, option.entry.uid)));
+      setInventoryOperationChoices(slot, (context?.slots || []).map(option => new Option(`${option.label}（剩 ${option.remaining} 格）`, option.id)));
+      updatePools();
+      updatePreview();
+    }
+    function changeSelection(event) {
+      if (event.currentTarget === item) updatePools();
+      error.textContent = "";
+      updatePreview();
+    }
+    [item, pool, slot].forEach(select => select.addEventListener("change", changeSelection));
+
+    const pending = globalScope.AppDialog.showContent({
+      title: "補充成品充能", trigger, initialFocus: "cancel", dismissOnBackdrop: false,
+      renderContent(body, controls) { dialog = controls; body.append(content); },
+      actions: [{ label: "取消", value: false }, {
+        label: "補充充能", intent: "primary", disabled: true,
+        resolve() {
+          if (!expected?.ok) return false;
+          const committed = mode.commitChargeConversion(featureId, item.value, pool.value, slot.value, expected.token);
+          if (committed.ok) return committed;
+          if (committed.stale) {
+            context = mode.getChargeConversionContext(featureId);
+            resetChoices();
+            queueMicrotask(() => item.focus());
+          }
+          error.textContent = committed.reason;
+          return false;
+        }
+      }]
+    });
+    resetChoices();
+    const result = await pending;
+    if (result?.ok) globalScope.AppDialog.notify(`已消耗${result.slot.label}法術位 1 格，${describeChargeIncrease(result)}。`, { tone: "success", variant });
+
+    function describeChargeIncrease({ target, pool: usedPool, after }) {
+      const noun = usedPool.label.endsWith("充能") ? usedPool.label : `${usedPool.label}充能`;
+      return `${target.shortLabel}的${noun}由 ${usedPool.left} 增至 ${after}`;
+    }
+  }
+
+  async function openSpellStorageDialog(featureId, trigger) {
+    const mode = globalScope.TabletopMode;
+    let context = mode.getSpellStorageContext(featureId);
+    if (!context) return;
+    const variant = "item-spell-stored";
+    globalScope.AppDialog.dismissToasts?.({ variant });
+    const content = createElement("div", "tabletop-cast-form");
+    const spell = appendInventoryOperationChoice(content, "法術");
+    const item = appendInventoryOperationChoice(content, "物品");
+    const hint = createElement("p", "tabletop-field-help", "普通物品須為單件；堆疊物品請先到物品欄拆成一件。");
+    item.parentElement.append(hint);
+    const summary = createElement("div");
+    summary.setAttribute("role", "status");
+    const error = createElement("p", "tabletop-field-error");
+    error.setAttribute("role", "alert");
+    content.append(summary, error);
+    let dialog;
+    let expected;
+
+    function updatePreview() {
+      expected = mode.getSpellStoragePreview(context, spell.value, item.value);
+      dialog.setActionDisabled(1, !expected.ok);
+      dialog.setActionLabel(1, expected.previous ? "覆寫並存入" : "存入法術");
+      summary.replaceChildren();
+      if (!expected.ok) {
+        if (context) summary.textContent = expected.reason;
+        return;
+      }
+      const { spell: choice, target, previous, previousName, record } = expected;
+      const { saveDc, attackBonus } = record.stats;
+      const details = [`可施放 ${record.maxUses} 次`];
+      if (Number.isInteger(attackBonus)) details.unshift(`法術攻擊加值 ${attackBonus >= 0 ? "+" : ""}${attackBonus}`);
+      if (Number.isInteger(saveDc)) details.unshift(`豁免 DC ${saveDc}`);
+      summary.append(createElement("p", "", `將${choice.sourceLabel}的${choice.name}（${record.level} 環）存入${target.shortLabel}。`),
+        createElement("p", "", `${details.join("、")}。存入不消耗法術位。`));
+      if (previous) {
+        const warning = createElement("strong", "", `覆寫後，${previousName}及剩餘 ${previous.maxUses - (previous.used || 0)} 次施放會消失。`);
+        summary.append(warning);
+      }
+    }
+    function resetChoices() {
+      hint.hidden = context?.feature.target !== "weaponOrFocus";
+      setInventoryOperationChoices(spell, (context?.spells || []).map(choice => new Option(choice.label, choice.key)));
+      setInventoryOperationChoices(item, (context?.targets || []).map(target => new Option(target.label, target.entry.uid)));
+      updatePreview();
+    }
+    [spell, item].forEach(select => select.addEventListener("change", () => { error.textContent = ""; updatePreview(); }));
+
+    const pending = globalScope.AppDialog.showContent({
+      title: "將法術存入物品", trigger, initialFocus: "cancel", dismissOnBackdrop: false,
+      renderContent(body, controls) { dialog = controls; body.append(content); },
+      actions: [{ label: "取消", value: false }, {
+        label: "存入法術", intent: "primary", disabled: true,
+        resolve() {
+          if (!expected?.ok) return false;
+          const committed = mode.commitSpellStorage(featureId, spell.value, item.value, expected.token);
+          if (committed.ok) return committed;
+          if (committed.stale) {
+            context = mode.getSpellStorageContext(featureId);
+            resetChoices();
+            queueMicrotask(() => spell.focus());
+          }
+          error.textContent = committed.reason;
+          return false;
+        }
+      }]
+    });
+    resetChoices();
+    const result = await pending;
+    if (result?.ok) globalScope.AppDialog.notify(`已將${result.spell.name}存入${result.target.shortLabel}，可施放 ${result.record.maxUses} 次。`,
+      { tone: "success", variant, passive: true });
+  }
+
+  async function openArmorModeDialog(featureId, trigger) {
+    const mode = globalScope.TabletopMode;
+    let context = mode.getArmorModeContext(featureId);
+    if (!context) return;
+    const content = createElement("div", "tabletop-cast-form");
+    const current = createElement("div");
+    content.append(current);
+    const option = appendInventoryOperationChoice(content, "護甲模式");
+    const summary = createElement("div");
+    summary.setAttribute("role", "status");
+    const error = createElement("p", "tabletop-field-error");
+    error.setAttribute("role", "alert");
+    content.append(summary, error);
+    let dialog;
+
+    function renderSummary() {
+      const selected = context?.canChoose && context.feature.modes.find(item => item.id === option.value);
+      dialog.setActionDisabled(1, !selected);
+      summary.replaceChildren();
+      if (!selected) {
+        if (context?.canChoose) summary.textContent = "請選擇護甲模式。";
+        return;
+      }
+      if (selected.detail) summary.append(createElement("p", "", selected.detail));
+      if (selected.effects?.length) summary.append(createElement("p", "", selected.effects.join("、")));
+      summary.append(createElement("p", "", `確認後將${selected.name}綁定至${context.armor.label}。脫下時效果暫停，重新穿上同一件後恢復。`));
+    }
+    function renderContext() {
+      current.replaceChildren();
+      if (context?.armor) current.append(createElement("p", "", `目前穿戴的護甲 ${context.armor.label}`));
+      if (context?.previousLabel && context.oldMode) {
+        current.append(createElement("p", "", `${context.previousLabel}・${context.oldMode.name}`));
+        if (context.modeActive && context.oldMode.effects?.length) current.append(createElement("p", "", context.oldMode.effects.join("、")));
+      }
+      if (context?.message) current.append(createElement("p", "", context.message));
+      option.parentElement.hidden = !context?.canChoose;
+      setInventoryOperationChoices(option, context?.canChoose ? context.feature.modes.map(item => new Option(item.name, item.id)) : []);
+      renderSummary();
+    }
+    option.addEventListener("change", () => { error.textContent = ""; renderSummary(); });
+    const pending = globalScope.AppDialog.showContent({
+      title: "設定護甲模式", trigger, initialFocus: "cancel", dismissOnBackdrop: false,
+      renderContent(body, controls) { dialog = controls; body.append(content); },
+      actions: [{ label: context.canChoose ? "取消" : "關閉", value: false }, {
+        label: "設定模式", intent: "primary", disabled: true,
+        resolve() {
+          if (!context?.canChoose) return false;
+          const result = mode.commitArmorMode(featureId, option.value, JSON.stringify(context));
+          if (result.ok) return result;
+          context = mode.getArmorModeContext(featureId);
+          if (!context?.canChoose) dialog.setActionLabel(0, "關閉");
+          renderContext();
+          error.textContent = result.reason;
+          return false;
+        }
+      }]
+    });
+    renderContext();
+    const result = await pending;
+    if (result?.ok) globalScope.AppDialog.notify(`已將${result.mode}設定於${result.armor}。`, { tone: "success", passive: true });
+  }
+
+  async function loadClassEntityTemplates() {
+    globalScope.AppDialog.dismissToasts?.({ variant: CLASS_ENTITY_TOAST });
+    try { await globalScope.BestiaryCatalog?.load?.(); }
+    catch (_error) { /* 已載入或自創的生物仍可查看。 */ }
+  }
+
+  function classEntityModifier(bonus) {
+    return bonus < 0 ? `− ${Math.abs(bonus)}` : `＋ ${bonus}`;
+  }
+
+  function classEntityGrowthText(detail) {
+    if (!detail) return "";
+    const changes = [
+      detail.hpBonus ? `最大 HP ${detail.baseHp} ${classEntityModifier(detail.hpBonus)}` : "",
+      detail.armorBonus ? `護甲等級 ${detail.baseArmor} ${classEntityModifier(detail.armorBonus)}` : ""
+    ].filter(Boolean);
+    return changes.length ? `${changes.join("，")}（${detail.className}的成長加值）。` : "";
+  }
+
+  function classEntityUsesText(entity) {
+    return Number.isInteger(entity.commandLimit)
+      ? `指揮次數：剩 ${entity.remainingUses}／上限 ${entity.commandLimit}`
+      : "指揮次數：不限";
+  }
+
+  async function openClassEntityDeployment(featureId, trigger, notice = "") {
+    await loadClassEntityTemplates();
+    const mode = globalScope.TabletopMode;
+    const context = mode.getClassEntityContext(featureId, "deploy");
+    if (!context) {
+      if (notice) globalScope.AppDialog.notify(notice, { tone: "warning", passive: true, variant: CLASS_ENTITY_TOAST });
+      return;
+    }
+    const content = createElement("div", "tabletop-cast-form");
+    const { feature, name, template, units, resource, message } = context;
+    const { summon, noun, unit, deployed } = classEntityWords(feature.kind);
+    const title = `${summon}${noun}`;
+    const maximum = context.maximum ?? template?.hpAverage;
+    content.append(createElement("p", "", `${feature.className}・${feature.featureName}`),
+      createElement("p", "", `目前 ${units.length}／上限 ${feature.limit} ${unit}`));
+    if (name && template) {
+      const armor = feature.kind === "companion" ? `，護甲等級 ${context.armorClass ?? "—"}` : "";
+      content.append(createElement("p", "", `${summon} 1 ${unit}${name}，HP ${maximum}／${maximum}${armor}。${resource.text}`));
+      const growth = classEntityGrowthText(context.growthDetail);
+      if (growth) content.append(createElement("p", "tabletop-field-help", growth));
+    }
+    if (message && message !== resource.text) content.append(createElement("p", "", message));
+    const error = createElement("p", "tabletop-field-error", notice);
+    error.setAttribute("role", "alert");
+    content.append(error);
+    const result = await globalScope.AppDialog.showContent({ title, content, trigger,
+      initialFocus: "cancel", dismissOnBackdrop: false, cancelLabel: "取消", confirmLabel: title, confirmDisabled: Boolean(message),
+      resolveConfirm() {
+        const committed = mode.commitClassEntityDeployment(featureId, JSON.stringify(context), feature.kind);
+        if (committed.ok || committed.stale) return committed;
+        error.textContent = committed.reason;
+        return false;
+      }
+    });
+    if (result?.stale) await openClassEntityDeployment(featureId, trigger, result.reason);
+    else if (result?.ok) globalScope.AppDialog.notify(`${deployed}${result.title}。`, { tone: "success", passive: true, variant: CLASS_ENTITY_TOAST });
+  }
+
+  async function openClassEntityRoster(kind, trigger) {
+    await loadClassEntityTemplates();
+    const mode = globalScope.TabletopMode;
+    const readonly = globalScope.SHARE_MODE === true;
+    const companion = kind === "companion";
+    const { noun, unit, deployed } = classEntityWords(kind);
+    const content = createElement("div", "tabletop-cast-form");
+    function render() {
+      content.replaceChildren();
+      const entries = mode.getUserClassEntities().filter(entity => (entity.kind === "companion") === companion);
+      if (!entries.length) content.append(createElement("p", "", `目前沒有${deployed}的${noun}。`));
+      if (entries.length && companion && !readonly) {
+        content.append(createElement("p", "tabletop-field-help", "最大 HP 與護甲等級依角色目前數值計算。資料卡顯示原始模板。"));
+      }
+      for (const entity of entries) {
+        const section = createElement("section", "tabletop-rest-choice");
+        section.dataset.classEntityUid = entity.uid;
+        const title = createElement("h3", "", entity.label);
+        const hp = readonly ? `最大 HP ${entity.maximum ?? "—"}` : `HP ${entity.hp ?? "—"}／${entity.maximum ?? "—"}`;
+        const armor = companion ? `・護甲等級 ${entity.armorClass ?? "—"}` : "";
+        section.append(title, createElement("p", "", hp + armor));
+        if (companion && !readonly) {
+          section.append(createElement("p", "", classEntityUsesText(entity)));
+          const growth = classEntityGrowthText(entity.growthDetail);
+          if (growth) section.append(createElement("p", "tabletop-field-help", growth));
+        }
+        const row = createElement("div", "tabletop-form-actions");
+        const button = (label, action) => {
+          const control = createElement("button", "tabletop-compact-button", label);
+          control.type = "button";
+          control.addEventListener("click", () => action(control));
+          row.append(control);
+          return control;
+        };
+        if (entity.template) button("查看資料卡", control => void globalScope.BestiaryViewer?.openCard?.(entity.templateId, { trigger: control }));
+        if (!readonly) {
+          if (entity.maximum !== null) button("調整生命值", async control => {
+            const value = await globalScope.AppDialog.requestNumber({ title: `調整${entity.label}的生命值`,
+              message: `目前 HP ${entity.hp}／${entity.maximum}`, inputLabel: "生命值", value: entity.hp,
+              min: 0, max: entity.maximum, integer: true, trigger: control });
+            if (value === false) return;
+            const result = mode.commitClassEntityManagement(entity.uid, JSON.stringify(entity), "hp", value, kind);
+            if (!result.ok) globalScope.AppDialog.notify(result.reason, { tone: "error", passive: true, variant: CLASS_ENTITY_TOAST });
+            render();
+          });
+          button("撤除", async control => {
+            const confirmed = await globalScope.AppDialog.requestDecision({ title: `撤除${entity.label}？`,
+              message: `撤除後，這${unit}${noun}及其目前生命值會移除。`, trigger: control,
+              actions: [{ label: "取消", value: false }, { label: `撤除${noun}`, intent: "danger", value: true }] });
+            if (!confirmed) return;
+            const result = mode.commitClassEntityManagement(entity.uid, JSON.stringify(entity), "remove", undefined, kind);
+            globalScope.AppDialog.notify(result.ok ? `已撤除${result.title}。` : result.reason,
+              { tone: result.ok ? "success" : "error", passive: true, variant: CLASS_ENTITY_TOAST });
+            render();
+          });
+        }
+        section.append(row);
+        content.append(section);
+      }
+      if (entries.length && !readonly) content.append(createElement("p", "tabletop-field-help", `${noun}的位置與受到的傷害請自行處理。`));
+    }
+    render();
+    await globalScope.AppDialog.showContent({ title: noun, content, trigger, allowNested: true, confirmLabel: "關閉" });
+  }
+
+  async function openClassEntityCommand(featureId, trigger, notice = "") {
+    await loadClassEntityTemplates();
+    const mode = globalScope.TabletopMode;
+    const context = mode.getClassEntityContext(featureId, "command");
+    if (!context) {
+      if (notice) globalScope.AppDialog.notify(notice, { tone: "warning", passive: true, variant: CLASS_ENTITY_TOAST });
+      return;
+    }
+    const content = createElement("div", "tabletop-cast-form");
+    const { feature, targets, template, message } = context;
+    const companion = feature.kind === "companion";
+    const { noun, unit } = classEntityWords(feature.kind);
+    const title = `指揮${noun}`;
+    if (message) {
+      await globalScope.AppDialog.showContent({ title, message: [notice, message].filter(Boolean).join("\n"), trigger, confirmLabel: "關閉" });
+      return;
+    }
+    if (!template.actions.length) {
+      await globalScope.AppDialog.showContent({ title, message: "此生物模板沒有可指揮的動作。", trigger, confirmLabel: "關閉" });
+      return;
+    }
+    const selection = createElement("fieldset", "tabletop-cast-form__methods");
+    selection.append(createElement("legend", "", `要指揮的${noun}`));
+    const checks = targets.map(entity => {
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.dataset.stateTransient = "true";
+      checkbox.value = entity.uid;
+      if (companion && Number.isInteger(entity.commandLimit) && entity.remainingUses === 0) checkbox.disabled = true;
+      const label = createElement("label", "tabletop-cast-form__choice");
+      const uses = companion ? `・${checkbox.disabled ? "指揮次數已用完" : classEntityUsesText(entity)}` : "";
+      label.append(checkbox, createElement("span", "", `${entity.label}・HP ${entity.hp}／${entity.maximum}${uses}`));
+      selection.append(label);
+      return checkbox;
+    });
+    content.append(selection);
+    const action = appendInventoryOperationChoice(content, "動作");
+    setInventoryOperationChoices(action, template.actions.map(item => new Option(item.name, item.id)));
+    content.append(createElement("p", "tabletop-field-help", companion
+      ? "共同的職業資源只扣一次。有指揮次數上限的夥伴各扣 1 次。"
+      : "無論選幾座，本次只消耗一次資源。"));
+    const summary = createElement("div");
+    summary.setAttribute("role", "status");
+    const error = createElement("p", "tabletop-field-error", notice);
+    error.setAttribute("role", "alert");
+    content.append(summary, error);
+    const chosen = () => checks.filter(check => !check.disabled && check.checked).map(check => check.value);
+    let preview;
+    let dialog;
+    function render() {
+      preview = mode.getClassEntityCommand(context, chosen(), action.value);
+      dialog.setConfirmDisabled(!preview.ok);
+      summary.replaceChildren();
+      if (!preview.ok) { summary.textContent = preview.reason; return; }
+      const names = companion ? preview.targets.map(entity => entity.label).join("、") : `第 ${preview.targets.map(entity => entity.index).join("、")} 座`;
+      summary.append(createElement("p", "", `指揮${names}執行${preview.action.name}。${preview.resource.text}`),
+        createElement("p", "", preview.expressions.length ? `每${unit}各擲 ${preview.expressions.join("、")}。` : "請查看資料卡，自行判定動作效果。"));
+      if (preview.attackBreakdown) {
+        const { base, bonus, total } = preview.attackBreakdown;
+        summary.append(createElement("p", "", `命中加值 ${total}（模板 ${base} ${classEntityModifier(bonus)}）。`));
+      }
+      if (preview.consumesPersonalUses) {
+        const spending = preview.targets.filter(entity => Number.isInteger(entity.commandLimit))
+          .map(entity => `${entity.label}（剩 ${entity.remainingUses}→${entity.remainingUses - 1}）`);
+        if (spending.length) summary.append(createElement("p", "", `指揮次數各扣 1 次。${spending.join("、")}。`));
+      }
+      if (preview.action.uses || preview.action.recovery) {
+        summary.append(createElement("p", "tabletop-field-help", companion
+          ? "各隻夥伴的模板動作次數或充能請自行記錄。"
+          : "各座砲台的動作次數或充能請自行記錄。指揮只消耗此處列出的職業資源。"));
+      }
+    }
+    [...checks, action].forEach(control => control.addEventListener("change", () => { error.textContent = ""; render(); }));
+    const pending = globalScope.AppDialog.showContent({ title, trigger, initialFocus: "cancel", dismissOnBackdrop: false,
+      cancelLabel: "取消", confirmLabel: title, confirmDisabled: true,
+      renderContent(body, controls) { dialog = controls; body.append(content); },
+      resolveConfirm() {
+        if (!preview?.ok) return false;
+        const result = mode.commitClassEntityCommand(featureId, chosen(), action.value, preview.token);
+        if (result.ok || result.stale) return result;
+        error.textContent = result.reason;
+        return false;
+      }
+    });
+    render();
+    const result = await pending;
+    if (result?.stale) {
+      await openClassEntityCommand(featureId, trigger, result.reason);
+      return;
+    }
+    if (!result?.ok) return;
+    if (result.rolls.length && globalScope.DiceRoller?.isEnabled()) {
+      const rolled = globalScope.DiceRoller.rollExpressionsInModal(result.rolls, { title: result.action.name, trigger });
+      if (rolled?.ok) return;
+    }
+    globalScope.AppDialog.notify(`已指揮 ${result.targets.length} ${unit}${noun}執行${result.action.name}。請查看資料卡，自行判定動作效果。`,
+      { tone: "success", passive: true, variant: CLASS_ENTITY_TOAST });
+  }
+
+  async function openCustomActionEditor(action = null, trigger = elements.manage) {
+    if (typeof globalScope.AppDialog?.showContent !== "function") return false;
+    const token = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const nameId = `tabletop-custom-action-name-${token}`;
+    const modeId = `tabletop-custom-action-mode-${token}`;
+    const descriptionId = `tabletop-custom-action-description-${token}`;
+    const errorId = `tabletop-custom-action-error-${token}`;
+    let nameInput = null;
+    let modeSelect = null;
+    let descriptionInput = null;
+    let error = null;
+
+    const result = await globalScope.AppDialog.showContent({
+      title: action ? "編輯自訂按鈕" : "新增自訂按鈕",
+      message: "說明中的骰式（2d6、1d8+{感知}）可以點來擲，名稱跑團時填上目前的數字（見說明旁的 i）；請先開啟擲骰功能。資源與生命值仍由你手動調整。",
+      variant: "action-editor",
+      cancelLabel: "取消",
+      confirmLabel: action ? "儲存變更" : "新增按鈕",
+      initialFocus: "content",
+      dismissOnBackdrop: false,
+      trigger,
+      // Esc 先收起 (i) 名稱提示，不關視窗。
+      onEscape: () => !globalScope.UserContent?.closeNameTips?.(),
+      renderContent(body) {
+        const form = createElement("form", "tabletop-action-editor");
+        form.noValidate = true;
+
+        const source = createElement("div", "tabletop-action-editor__source");
+        source.append(
+          createElement("span", "", "來源"),
+          createElement("span", "tabletop-source-tag", "自訂")
+        );
+
+        const nameField = createElement("label", "tabletop-action-editor__field");
+        nameField.htmlFor = nameId;
+        nameField.appendChild(createElement("span", "", "名稱"));
+        nameInput = document.createElement("input");
+        nameInput.id = nameId;
+        nameInput.type = "text";
+        nameInput.maxLength = CUSTOM_ACTION_LABEL_MAX;
+        nameInput.value = action?.label || "";
+        nameInput.autocomplete = "off";
+        nameInput.dataset.stateTransient = "true";
+        nameInput.setAttribute("aria-describedby", errorId);
+        nameField.appendChild(nameInput);
+
+        const modeField = createElement("label", "tabletop-action-editor__field");
+        modeField.htmlFor = modeId;
+        modeField.appendChild(createElement("span", "", "分類"));
+        modeSelect = document.createElement("select");
+        modeSelect.id = modeId;
+        modeSelect.dataset.stateTransient = "true";
+        MODES.forEach(mode => {
+          const option = document.createElement("option");
+          option.value = mode;
+          option.textContent = MODE_LABELS[mode];
+          modeSelect.appendChild(option);
+        });
+        modeSelect.value = action?.mode === "basic" ? "action" : MODES.includes(action?.mode) ? action.mode : currentMode;
+        modeSelect.setAttribute("aria-describedby", errorId);
+        modeField.appendChild(modeSelect);
+
+        // 說明：標籤和輸入框分開，標籤旁放 (i) 名稱提示（user-content.js 的共用元件，提示不在 <label> 裡）。
+        const descriptionField = createElement("div", "tabletop-action-editor__field user-content-field");
+        const descriptionHead = createElement("div", "user-content-field__head");
+        const descriptionLabel = createElement("label", "", "說明");
+        descriptionLabel.htmlFor = descriptionId;
+        descriptionHead.appendChild(descriptionLabel);
+        descriptionField.appendChild(descriptionHead);
+        descriptionInput = document.createElement("textarea");
+        descriptionInput.id = descriptionId;
+        descriptionInput.maxLength = CUSTOM_ACTION_DESCRIPTION_MAX;
+        descriptionInput.rows = 5;
+        descriptionInput.value = action?.description || "";
+        descriptionInput.dataset.stateTransient = "true";
+        descriptionInput.setAttribute("aria-describedby", errorId);
+        descriptionField.appendChild(descriptionInput);
+        globalScope.UserContent?.attachNameTips?.(descriptionField, descriptionInput, { kind: "text", label: "說明" });
+
+        error = createElement("p", "tabletop-action-editor__error");
+        error.id = errorId;
+        error.setAttribute("aria-live", "polite");
+
+        [nameInput, modeSelect, descriptionInput].forEach(field => {
+          field.addEventListener("input", () => {
+            field.removeAttribute("aria-invalid");
+            error.textContent = "";
+          });
+        });
+        form.addEventListener("submit", event => {
+          event.preventDefault();
+          body.closest(".app-dialog__surface")
+            ?.querySelector(".app-dialog__button--primary")
+            ?.click();
+        });
+        form.append(source, nameField, modeField, descriptionField, error);
+        body.appendChild(form);
+      },
+      resolveConfirm() {
+        const label = nameInput?.value.trim() || "";
+        const mode = modeSelect?.value || "";
+        const description = descriptionInput?.value.trim() || "";
+        [nameInput, modeSelect, descriptionInput].forEach(field => field?.removeAttribute("aria-invalid"));
+
+        if (!label) {
+          nameInput?.setAttribute("aria-invalid", "true");
+          error.textContent = "請輸入按鈕名稱。";
+          nameInput?.focus();
+          return false;
+        }
+        if (label.length > CUSTOM_ACTION_LABEL_MAX) {
+          nameInput?.setAttribute("aria-invalid", "true");
+          error.textContent = `名稱最多 ${CUSTOM_ACTION_LABEL_MAX} 個字元。`;
+          nameInput?.focus();
+          return false;
+        }
+        if (!MODES.includes(mode)) {
+          modeSelect?.setAttribute("aria-invalid", "true");
+          error.textContent = "請選擇有效的分類。";
+          modeSelect?.focus();
+          return false;
+        }
+        if (!description) {
+          descriptionInput?.setAttribute("aria-invalid", "true");
+          error.textContent = "請輸入按鈕說明。";
+          descriptionInput?.focus();
+          return false;
+        }
+        if (description.length > CUSTOM_ACTION_DESCRIPTION_MAX) {
+          descriptionInput?.setAttribute("aria-invalid", "true");
+          error.textContent = `說明最多 ${CUSTOM_ACTION_DESCRIPTION_MAX} 個字元。`;
+          descriptionInput?.focus();
+          return false;
+        }
+
+        const values = { label, mode, description };
+        const saved = action
+          ? globalScope.TabletopMode?.updateCustomTabletopAction?.(action.id, values)
+          : globalScope.TabletopMode?.addCustomTabletopAction?.(values);
+        if (!saved?.ok) {
+          error.textContent = saved?.reason === "limit"
+            ? "自訂按鈕已達 50 筆上限，請先刪除不再使用的項目。"
+            : saved?.reason === "storage"
+              ? "無法寫入本機儲存，請確認瀏覽器允許儲存後再試。"
+              : "無法儲存這顆按鈕，請檢查欄位後再試。";
+          return false;
+        }
+        return saved.action;
+      }
+    });
+    globalScope.UserContent?.closeNameTips?.();
+
+    if (!result || typeof result !== "object") return false;
+    render();
+    globalScope.AppDialog.notify(
+      action ? `已更新「${result.label}」。` : `已新增「${result.label}」至${MODE_LABELS[result.mode]}。`,
+      { tone: "success" }
+    );
+    return true;
+  }
+
+  function renderActionManagerContent(container) {
+    const api = globalScope.ActionPanel;
+    if (!api) return;
+    const preferences = getActionPreferences();
+    const optionSet = getModeOptionSet(currentMode);
+    const hiddenKeys = new Set(preferences.hiddenKeys || []);
+    const header = createElement("div", "tabletop-action-manager__toolbar");
+    const summary = createElement(
+      "p",
+      "tabletop-action-manager__summary",
+      `${MODE_LABELS[currentMode]}共有 ${optionSet.all.length} 顆目前可用按鈕。取消勾選即可隱藏。`
+    );
+    const toolbarActions = createElement("div", "tabletop-action-manager__toolbar-actions");
+    const restore = createElement("button", "tabletop-compact-button", "全部恢復");
+    restore.type = "button";
+    restore.disabled = getHiddenCountForMode(currentMode, preferences) === 0;
+    const add = createElement("button", "tabletop-compact-button tabletop-action-manager__add", "新增按鈕");
+    add.type = "button";
+    toolbarActions.append(restore, add);
+    header.append(summary, toolbarActions);
+
+    const list = createElement("div", "tabletop-action-manager__list");
+    list.setAttribute("role", "list");
+    if (!optionSet.all.length) {
+      list.appendChild(createElement("p", "tabletop-inline-empty", "目前分類沒有按鈕；仍可新增自訂按鈕。"));
+    } else {
+      optionSet.all.forEach(option => {
+        const row = createElement("div", "tabletop-action-manager__row");
+        row.setAttribute("role", "listitem");
+        const visibility = createElement("label", "tabletop-action-manager__visibility");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = !hiddenKeys.has(option.preferenceKey);
+        checkbox.setAttribute("aria-label", `顯示${option.label}`);
+        const copy = createElement("span", "tabletop-action-manager__copy");
+        copy.append(
+          createElement("strong", "", api.getButtonLabel(option)),
+          createElement("span", "tabletop-source-tag", option.customActionId ? "自訂" : (option.buttonTag || option.source || "內建"))
+        );
+        if (option.while) {
+          const name = globalScope.UserContent?.getToggleStateLabel?.(option.while) || option.while;
+          copy.appendChild(createElement("span", "tabletop-source-tag", name + "才出現"));
+        }
+        visibility.append(checkbox, copy);
+        row.appendChild(visibility);
+
+        if (option.customActionId) {
+          const actions = createElement("div", "tabletop-action-manager__row-actions");
+          const edit = createElement("button", "tabletop-compact-button", "編輯");
+          edit.type = "button";
+          const remove = createElement("button", "tabletop-compact-button tabletop-danger-button", "刪除");
+          remove.type = "button";
+          edit.addEventListener("click", async () => {
+            const latest = getActionPreferences().customActions
+              .find(action => action.id === option.customActionId);
+            if (latest) await openCustomActionEditor(latest, edit);
+            openActionManager(elements.manage);
+          });
+          remove.addEventListener("click", async () => {
+            const confirmed = await globalScope.AppDialog?.requestDecision({
+              title: `刪除「${option.label}」`,
+              message: "這會移除這台裝置的自訂按鈕，且無法復原。",
+              cancelLabel: "取消",
+              confirmLabel: "刪除按鈕",
+              intent: "danger",
+              dismissOnBackdrop: false,
+              trigger: remove
+            });
+            if (confirmed) {
+              const removed = globalScope.TabletopMode?.removeCustomTabletopAction?.(option.customActionId);
+              if (!removed?.ok) {
+                globalScope.AppDialog?.notify(
+                  removed?.reason === "storage"
+                    ? "無法寫入本機儲存，按鈕沒有刪除。"
+                    : "找不到這顆自訂按鈕。",
+                  { tone: "error" }
+                );
+              } else {
+                render();
+                globalScope.AppDialog?.notify(`已刪除「${removed.action.label}」。`, { tone: "success" });
+              }
+            }
+            openActionManager(elements.manage);
+          });
+          actions.append(edit, remove);
+          row.appendChild(actions);
+        }
+
+        checkbox.addEventListener("change", () => {
+          const result = globalScope.TabletopMode?.setTabletopActionHidden?.(
+            option.preferenceKey,
+            !checkbox.checked
+          );
+          if (!result?.ok) {
+            checkbox.checked = !checkbox.checked;
+            globalScope.AppDialog?.notify(
+              result?.reason === "storage"
+                ? "無法寫入本機儲存，顯示設定沒有變更。"
+                : "無法變更這顆按鈕的顯示設定。",
+              { tone: "error" }
+            );
+            return;
+          }
+          restore.disabled = getHiddenCountForMode(currentMode) === 0;
+          render();
+        });
+        list.appendChild(row);
+      });
+    }
+
+    restore.addEventListener("click", () => {
+      const result = globalScope.TabletopMode?.restoreTabletopActionCategory?.(currentMode);
+      if (!result?.ok) {
+        globalScope.AppDialog?.notify("無法寫入本機儲存，按鈕沒有恢復。", { tone: "error" });
+        return;
+      }
+      render();
+      renderActionManagerContent(container);
+      container.querySelector(".tabletop-action-manager__add")?.focus();
+      if (result.restored) {
+        globalScope.AppDialog?.notify(`已恢復${MODE_LABELS[currentMode]}分類的按鈕。`, { tone: "success" });
+      }
+    });
+    add.addEventListener("click", async () => {
+      await openCustomActionEditor(null, add);
+      openActionManager(elements.manage);
+    });
+    container.replaceChildren(header, list);
+  }
+
+  async function openActionManager(trigger = elements.manage) {
+    if (typeof globalScope.AppDialog?.showContent !== "function") return;
+    const content = createElement("div", "tabletop-action-manager");
+    renderActionManagerContent(content);
+    await globalScope.AppDialog.showContent({
+      title: `管理${MODE_LABELS[currentMode]}按鈕`,
+      message: globalScope.SHARE_MODE === true
+        ? "這些設定只留在目前頁面，要保留請「匯出 JSON」。"
+        : "這些設定保存在目前裝置，會隨「匯出 JSON」一起備份，也會加入分享網址。",
+      content,
+      variant: "action-manager",
+      confirmLabel: "完成",
+      initialFocus: "content",
+      trigger
+    });
+  }
+
+  function captureDisclosureLayout(panel) {
+    const list = panel?.querySelector(".tabletop-action-options");
+    if (!list) return null;
+    return {
+      height: list.getBoundingClientRect().height,
+      buttons: new Map(Array.from(list.querySelectorAll(".tabletop-action-option:not(.tabletop-action-ghost)"), button => [
+        button.dataset.actionOptionKey || "disclosure",
+        { rect: button.getBoundingClientRect(), clone: button.cloneNode(true), basic: button.dataset.basicAction === "true" }
+      ]))
+    };
+  }
+
+  function animateDisclosure(list, before) {
+    if (!before || globalScope.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+      || typeof list.animate !== "function" || !list.getBoundingClientRect().width) return;
+    const animations = [];
+    const ghosts = [];
+    const duration = 390;
+    const timing = { duration, easing: "cubic-bezier(.22,.8,.3,1)" };
+    const anchor = list.querySelector(".tabletop-basic-toggle").getBoundingClientRect();
+    const oldAnchor = before.buttons.get("disclosure")?.rect || anchor;
+    const listRect = list.getBoundingClientRect();
+    let basicIndex = 0;
+    list.querySelectorAll(".tabletop-action-option").forEach(button => {
+      const key = button.dataset.actionOptionKey || "disclosure";
+      const rect = button.getBoundingClientRect();
+      const previous = before.buttons.get(key);
+      const from = previous?.rect || oldAnchor;
+      const transform = `translate(${from.left - rect.left}px, ${from.top - rect.top}px)`;
+      if (!previous && button.dataset.basicAction === "true") {
+        animations.push(button.animate([
+          { transform: `${transform} scale(.75) rotateX(18deg)`, opacity: 0 },
+          { transform: "translate(0, -2px) scale(1.02)", opacity: 1, offset: .82 },
+          { transform: "none", opacity: 1 }
+        ], { ...timing, duration: 250, delay: basicIndex++ * 9, fill: "backwards" }));
+      } else {
+        animations.push(button.animate([{ transform }, { transform: "none" }], timing));
+      }
+    });
+    if (!basicExpanded) {
+      const departing = [...before.buttons.values()].filter(item => item.basic);
+      departing.forEach(({ rect, clone }, index) => {
+        // Departing cards are visual copies only; live remaining buttons stay usable.
+        clone.removeAttribute("id");
+        clone.removeAttribute("data-action-option-key");
+        clone.removeAttribute("data-basic-action");
+        clone.classList.add("tabletop-action-ghost");
+        clone.inert = true;
+        clone.setAttribute("aria-hidden", "true");
+        Object.assign(clone.style, {
+          left: `${rect.left - listRect.left}px`, top: `${rect.top - listRect.top}px`,
+          width: `${rect.width}px`, height: `${rect.height}px`
+        });
+        list.appendChild(clone);
+        ghosts.push(clone);
+        animations.push(clone.animate([
+          { transform: "none", opacity: 1 },
+          { transform: `translate(${anchor.left - rect.left}px, ${anchor.top - rect.top}px) scale(.75)`, opacity: 0 }
+        ], { ...timing, duration: 250, delay: (departing.length - index - 1) * 9, fill: "both" }));
+      });
+    }
+    animations.push(list.animate([{ height: `${before.height}px` }, { height: `${listRect.height}px` }], timing));
+    const cleanup = () => {
+      animations.forEach(animation => animation.cancel());
+      ghosts.forEach(ghost => ghost.remove());
+      if (finishDisclosureMotion === cleanup) finishDisclosureMotion = null;
+    };
+    finishDisclosureMotion = cleanup;
+    Promise.allSettled(animations.map(animation => animation.finished)).then(cleanup);
+  }
+
+  function renderActionPanel(mode, { animate = false, focusToggle = false } = {}) {
+    const panel = elements.panels?.find(candidate => candidate.dataset.tabletopActionPanel === mode);
+    const api = globalScope.ActionPanel;
+    if (!panel || !api) return;
+    const before = animate ? captureDisclosureLayout(panel) : null;
+    const focused = panel.contains(document.activeElement) ? document.activeElement : null;
+    const focusKey = focused?.dataset.actionOptionKey;
+    // 選了傷害類型會重繪說明；焦點留在重建後的同一種下拉。
+    const focusChoice = focused?.dataset.weaponDamageTypeChoice;
+    const restoreToggle = focusToggle || focused?.classList.contains("tabletop-basic-toggle");
+    finishDisclosureMotion?.();
+    const meta = mode === "action" ? {
+      summary: "點擊[基本動作]按鈕可展開／收合，角色能力的使用時機與次數限制請參照各項說明。",
+      prompt: "請選擇一項行動查看說明。"
+    } : api.getModeMeta(mode);
+    const options = getModeOptionSet(mode).visible;
+    if (!meta) return;
+    const displayedOptions = options.filter(option => !option.isBasic || basicExpanded);
+    let selectedKey = selectedOptionKeys.get(mode) || "";
+    const selected = displayedOptions.find(option => option.key === selectedKey) || null;
+    if (!selected) {
+      selectedKey = "";
+      selectedOptionKeys.set(mode, "");
+    }
+
+    const context = createElement("div", "tabletop-action-context");
+    const contextCopy = createElement("div");
+    contextCopy.append(createElement("span", "", meta.summary));
+    context.append(contextCopy);
+    const layout = createElement("div", "tabletop-action-layout");
+    const optionList = createElement("div", "tabletop-action-options");
+    optionList.setAttribute("aria-label", "可用選項");
+    optionList.dataset.actionMode = mode;
+
+    function createOptionButton(option) {
+      const button = createElement("button", "tabletop-action-option");
+      button.type = "button";
+      button.dataset.actionOptionKey = option.key;
+      if (option.isBasic) button.dataset.basicAction = "true";
+      button.setAttribute("aria-pressed", String(option.key === selectedKey));
+      if (option.key === selectedKey) button.classList.add("is-selected");
+      let buttonLabel = api.getButtonLabel(option);
+      if (option.source === "職業" || option.source === "種族") buttonLabel = OPTION_BUTTON_LABELS[buttonLabel] || buttonLabel;
+      button.appendChild(createElement("span", "", option.source === "職業"
+        ? buttonLabel.replace(/（[^（）]+子職）$/u, "") : buttonLabel));
+      const buttonTag = option.buttonTag || option.source;
+      const tag = buttonTag ? createElement("span", "tabletop-source-tag", buttonTag) : null;
+      if (tag) button.appendChild(tag);
+      // 魔法物品的能力有次數池時，物品名稱後面接剩餘次數；不夠用時按鈕變灰（仍可點開看說明），不隱藏。
+      const pool = option.magicItemAction?.action.pool ? getMagicActionPool(option.magicItemAction) : null;
+      if (pool) {
+        (tag || button).appendChild(createElement("span", "tabletop-action-option__count", `${pool.left}/${pool.max}`));
+        if (pool.left < getMagicActionCost(option.magicItemAction.action)[0]) button.classList.add("is-depleted");
+      }
+      button.addEventListener("click", () => {
+        selectedOptionKeys.set(mode, option.key);
+        renderActionPanel(mode);
+      });
+      return button;
+    }
+
+    if (mode === "action") {
+      const toggle = createElement("button", "tabletop-action-option tabletop-basic-toggle");
+      toggle.type = "button";
+      toggle.id = "tabletop-basic-toggle";
+      toggle.setAttribute("aria-expanded", String(basicExpanded));
+      toggle.setAttribute("aria-controls", "tabletop-basic-options");
+      toggle.setAttribute("aria-label", basicExpanded ? "收合基本動作" : "展開基本動作");
+      const icon = createElement("span", "tabletop-basic-toggle__icon", basicExpanded ? "-" : "+");
+      icon.setAttribute("aria-hidden", "true");
+      toggle.append(createElement("span", "", basicExpanded ? "收合" : "基本動作"), document.createTextNode(" "), icon);
+      toggle.addEventListener("click", () => {
+        basicExpanded = !basicExpanded;
+        if (globalScope.dndStorage?.setItem(BASIC_EXPANDED_KEY, String(basicExpanded)) === false) {
+          globalScope.AppDialog?.notify("無法儲存收合偏好，本次仍可使用。", { tone: "warning" });
+        }
+        renderActionPanel(mode, { animate: true, focusToggle: true });
+      });
+      const basics = createElement("div", "tabletop-basic-options");
+      basics.id = "tabletop-basic-options";
+      basics.setAttribute("role", "group");
+      basics.setAttribute("aria-label", "基本動作");
+      basics.hidden = !basicExpanded;
+      if (basicExpanded) {
+        const basicOptions = options.filter(option => option.isBasic);
+        basics.append(...basicOptions.map(createOptionButton));
+        if (!basicOptions.length) basics.appendChild(createElement("p", "tabletop-action-options__empty", "基本動作都已隱藏，可從「管理」恢復。"));
+      }
+      optionList.append(toggle, basics);
+    }
+    options.filter(option => !option.isBasic).forEach(option => optionList.appendChild(createOptionButton(option)));
+    if (!options.length && mode !== "action") {
+      optionList.appendChild(createElement("p", "tabletop-action-options__empty", "目前分類的按鈕都已隱藏，可從「管理」恢復。"));
+    }
+    layout.append(optionList, createActionDescription(selected, meta.prompt));
+    panel.replaceChildren(context, layout);
+    if (restoreToggle) panel.querySelector(".tabletop-basic-toggle")?.focus({ preventScroll: true });
+    else if (focusKey) Array.from(optionList.querySelectorAll("[data-action-option-key]"))
+      .find(button => button.dataset.actionOptionKey === focusKey)?.focus({ preventScroll: true });
+    else if (focusChoice) panel.querySelector(`select[data-weapon-damage-type-choice="${focusChoice}"]`)?.focus({ preventScroll: true });
+    if (animate) animateDisclosure(optionList, before);
+  }
+
+  // 跑團「超魔法」區：角色卡勾的超魔法（內建複製職業頁卡片的說明；自訂的照自訂內容數值填空，4d），
+  // 有消耗點數的（內建內容檔的 cost、自訂的 cost）多一個「使用」按鈕，照「使用能力」的確認視窗扣術法點（4b 的點數池），有骰式再擲。
+  function renderMetamagic() {
+    const section = document.getElementById("tabletop-metamagic-section");
+    const output = document.getElementById("tabletop-metamagic-options");
+    if (!section || !output) return;
+
+    const isSorcerer = Boolean(getClassEntry("sorcerer"));
+    section.hidden = !isSorcerer;
+
+    if (!isSorcerer) {
+      output.replaceChildren();
+      return;
+    }
+
+    const builtin = Array.from(document.querySelectorAll("#metamagicOptions input[data-metamagic-name]:checked")).flatMap(input => {
+      const name = input.dataset.metamagicName || "";
+      const card = input.closest(".feature-choice-card--metamagic");
+      const body = card?.querySelector(".feature-choice-card__body");
+      if (!name || !body) return [];
+      const option = typeof metamagicOptions === "undefined" ? null : metamagicOptions.find(entry => entry.name === name);
+      return [{ name, body: body.cloneNode(true), cost: option?.cost || 0 }];
+    });
+    const custom = (globalScope.UserContent?.getActiveMetamagicOptions?.() || []).map(option => {
+      const body = createElement("div", "feature-choice-card__body tabletop-metamagic-option__text");
+      globalScope.UserContent.renderClassOptionTabletopText(body, option.id);
+      return { name: option.name, body, cost: option.cost, dice: option.dice, userClassOption: option.id, custom: true };
+    });
+    const items = [...builtin, ...custom];
+
+    if (!items.length) {
+      output.textContent = "尚未選擇超魔法";
+      return;
+    }
+
+    output.replaceChildren(...items.map(item => {
+      const article = createElement("article", `tabletop-metamagic-option${item.custom ? " tabletop-metamagic-option--custom" : ""}`);
+      if (item.custom) {
+        // 名稱和「自創」小標同一行（放不下時換行；小標只在分享頁顯示）。
+        const title = createElement("div", "tabletop-metamagic-option__title");
+        title.append(createElement("strong", "", item.name), createElement("span", "content-user-tag", globalScope.getContentSourceLabel?.("user") || "自創"));
+        article.appendChild(title);
+      } else {
+        article.appendChild(createElement("strong", "", item.name));
+      }
+      article.appendChild(item.body);
+      if (item.cost) article.appendChild(createMetamagicUseControl(item));
+      return article;
+    }));
+  }
+
+  // 「使用」按鈕：扣 cost 點術法點（沒有術法點或不夠時停用並寫原因）。
+  function createMetamagicUseControl(item) {
+    const option = {
+      label: item.name, resourceKey: "sorcerer-sorcery-points", resourceCost: item.cost,
+      ...(item.custom ? { userContent: Boolean(item.dice), dice: item.dice || "", userClassOption: item.userClassOption } : {})
+    };
+    const control = createElement("div", "tabletop-action-resource-control tabletop-metamagic-use");
+    const resource = getActionResourceState(option);
+    const button = createElement("button", "tabletop-compact-button tabletop-action-resource-use", "使用");
+    button.type = "button";
+    if (!resource) {
+      button.disabled = true;
+      control.append(createElement("span", "tabletop-action-resource-status", `消耗 ${item.cost} 點術法點 · 還沒有術法點`), button);
+      return control;
+    }
+    button.disabled = resource.remaining < resource.cost;
+    button.setAttribute("aria-label", button.disabled ? `${item.name}；術法點不夠` : `使用${item.name}；將消耗 ${formatResourceCost(resource)}，剩餘 ${resource.remaining}/${resource.maximum}`);
+    button.addEventListener("click", async () => {
+      await requestActionResourceUse(option, button);
+      renderMetamagic();
+    });
+    control.append(createElement("span", "tabletop-action-resource-status", `消耗 ${formatResourceCost(resource)} · 剩餘 ${resource.remaining}/${resource.maximum}`), button);
+    return control;
+  }
+
+  // ── 選項庫（21.37，user-content.js 的 getOptionLibraryTabletopBlocks）：照超魔法區，每個庫一塊——上面是資源剩幾次，
+  // 下面是勾的選項（生效的，重複選的每一次一張卡，名稱後接備註）；有消耗或骰式的卡多「使用」：扣資源照「使用能力」的確認視窗，只擲骰時確認「擲 1d6。」。
+  // 行動頁放全部的庫，法術頁只放勾了「也放在法術頁」的。按鈕在卡片上、不記跑團偏好。
+  function renderOptionLibraries() {
+    const output = document.getElementById("tabletop-option-libraries");
+    if (!output) return;
+    const panel = globalScope.TabletopMode?.getPanel?.() === "spells" ? "spells" : "actions";
+    const blocks = globalScope.UserContent?.getOptionLibraryTabletopBlocks?.(panel) || [];
+    output.hidden = !blocks.length;
+    output.replaceChildren(...blocks.map(block => {
+      const section = createElement("section", "tabletop-section tabletop-option-library");
+      section.dataset.optionLibraryBlock = block.id;
+      const heading = createElement("div", "tabletop-section-heading");
+      heading.appendChild(createElement("h3", "", block.name));
+      section.appendChild(heading);
+      if (block.resource) {
+        // 資源列：一格一個勾選框（打勾＝用掉，和跑團資源頁同一份狀態 builtInResourceUsage、點法同內建資源）＋右邊「剩 N／M」；點數池超過 20 點只寫文字。
+        const state = getActionResourceState({ resourceKey: block.resource.key, label: block.resource.label });
+        const row = createElement("div", "tabletop-option-library__resource");
+        row.appendChild(createElement("strong", "", block.resource.label));
+        if (state && state.maximum <= 20) {
+          const boxes = createElement("span", "tabletop-option-library__boxes");
+          const spent = state.maximum - state.remaining;
+          for (let index = 1; index <= state.maximum; index += 1) {
+            const box = document.createElement("input");
+            box.type = "checkbox";
+            box.checked = index <= spent;
+            box.dataset.stateTransient = "true";
+            box.setAttribute("aria-label", `${block.resource.label} ${index}/${state.maximum}，勾選表示已消耗`);
+            box.addEventListener("change", () => {
+              const current = Math.min(state.maximum, Math.max(0, globalScope.TabletopMode?.getBuiltInResourceSpent?.(block.resource.key) || 0));
+              const next = box.checked ? Math.max(current, index) : Math.min(current, index - 1);
+              globalScope.TabletopMode?.setBuiltInResourceSpent(block.resource.key, next, state.maximum);
+              renderOptionLibraries();
+            });
+            boxes.appendChild(box);
+          }
+          row.appendChild(boxes);
+        }
+        row.appendChild(createElement("span", "tabletop-option-library__remaining", state ? `剩 ${state.remaining}／${state.maximum}` : "目前沒有次數"));
+        section.appendChild(row);
+      }
+      const list = createElement("div", "tabletop-metamagic-options tabletop-option-library__cards");
+      if (!block.cards.length) list.appendChild(createElement("p", "tabletop-section-note", "尚未勾選選項"));
+      block.cards.forEach(card => {
+        const article = createElement("article", "tabletop-metamagic-option tabletop-option-library__card");
+        article.dataset.libraryPick = card.pickId;
+        const title = createElement("div", "tabletop-metamagic-option__title");
+        title.appendChild(createElement("strong", "", card.name));
+        if (card.note) title.appendChild(createElement("span", "tabletop-option-library__note", `・${card.note}`));
+        title.appendChild(createElement("span", "content-user-tag", globalScope.getContentSourceLabel?.("user") || "自創"));
+        const body = createElement("div", "feature-choice-card__body tabletop-metamagic-option__text");
+        if (globalScope.TabletopMode?.appendCustomDiceText) globalScope.TabletopMode.appendCustomDiceText(body, card.text, card.name);
+        else body.textContent = card.text;
+        article.append(title, body);
+        if (card.cost || card.diceTemplate || card.missingTarget) article.appendChild(createOptionLibraryUseControl(card));
+        globalScope.BestiaryViewer?.linkCreatureNames?.(article);
+        list.appendChild(article);
+      });
+      section.appendChild(list);
+      return section;
+    }));
+  }
+
+  function createOptionLibraryUseControl(card) {
+    const control = createElement("div", "tabletop-action-resource-control tabletop-metamagic-use");
+    const button = createElement("button", "tabletop-compact-button tabletop-action-resource-use", "使用");
+    button.type = "button";
+    const option = { label: card.name, ...(card.cost ? { resourceKey: card.resourceKey, resourceCost: card.cost } : {}),
+      userContent: Boolean(card.diceTemplate), dice: card.diceTemplate, userLibraryOption: card.optionId };
+    if (card.missingTarget) {
+      button.disabled = true;
+      control.append(createElement("span", "tabletop-action-resource-status", "找不到要扣的資源"), button);
+      return control;
+    }
+    if (card.cost) {
+      const resource = getActionResourceState(option);
+      const status = createElement("span", "tabletop-action-resource-status",
+        resource ? `消耗 ${formatResourceCost(resource)}` : `消耗 ${card.cost} ${card.points ? "點" : "次"}${card.resourceLabel}・目前沒有次數`);
+      button.disabled = !resource || resource.remaining < resource.cost;
+      if (resource && button.disabled) status.appendChild(createElement("span", "tabletop-option-library__short", "次數不足"));
+      button.setAttribute("aria-label", button.disabled ? `${card.name}；次數不足` : `使用${card.name}；將消耗 ${formatResourceCost(resource)}`);
+      button.addEventListener("click", async () => {
+        await requestActionResourceUse(option, button);
+        renderOptionLibraries();
+      });
+      control.append(status, button);
+      return control;
+    }
+    // 只擲骰：確認「擲 1d6。」後擲。
+    const userDice = globalScope.UserContent?.describeActionDice?.(option) || null;
+    button.addEventListener("click", async () => {
+      const confirmed = await globalScope.AppDialog?.requestDecision?.({
+        title: `使用「${card.name}」`, message: `${userDice?.text || `擲 ${card.dice || card.diceTemplate}`}。`,
+        cancelLabel: "取消", confirmLabel: "使用", dismissOnBackdrop: false, trigger: button
+      });
+      if (confirmed && userDice?.ok) globalScope.UserContent.rollUserDice(option.dice, option.label, option);
+    });
+    control.append(createElement("span", "tabletop-action-resource-status", card.dice ? `擲 ${card.dice}` : ""), button);
+    return control;
+  }
+
+  function renderNotice() {
+    if (!elements.notice) return;
+    const hasClass = Boolean(document.getElementById("class")?.value);
+    const hasLevel = Boolean(document.getElementById("level")?.value);
+    elements.notice.hidden = hasClass && hasLevel;
+    elements.notice.textContent = "請先在角色卡的數值頁選擇職業與等級；基本動作仍可查閱，角色能力會在完成選擇後加入。";
+  }
+
+  function isVisible() {
+    return globalScope.TabletopMode?.getMode?.() === "tabletop"
+      && ["actions", "spells"].includes(globalScope.TabletopMode.getPanel());
+  }
+
+function render() {
+  if (!initialized || !isVisible()) return;
+  renderMetamagic();
+  renderOptionLibraries();
+  if (globalScope.TabletopMode.getPanel() !== "actions") return;
+  renderNotice();
+  renderWeapons();
+  renderWeaponRules();
+  renderActionPanel(currentMode);
+}
+
+  function scheduleRender(event) {
+    if ((event?.type === "input" || event?.type === "change")
+      && !globalScope.TabletopMode.isCharacterFieldEvent(event)) return;
+    if (!isVisible() || scheduledRender) return;
+    scheduledRender = requestAnimationFrame(() => {
+      scheduledRender = 0;
+      render();
+    });
+  }
+
+  function handleActionPreferencesChange(event) {
+    const preferences = event.detail || getActionPreferences();
+    const key = JSON.stringify([preferences.customActions, preferences.hiddenKeys]);
+    if (key === actionPreferencesKey) return;
+    actionPreferencesKey = key;
+    scheduleRender();
+  }
+
+  function setMode(mode, { persist = true, focusTab = false } = {}) {
+  const api = globalScope.ActionPanel;
+
+  let nextMode = MODES.includes(mode) ? mode : "action";
+
+  if (api && getModeOptionSet(nextMode).all.length === 0) {
+    const fallbackTab = elements.tabs?.find(tab => {
+      const tabMode = tab.dataset.tabletopActionTab;
+      return getModeOptionSet(tabMode).all.length > 0;
+    });
+
+    if (fallbackTab) {
+      nextMode = fallbackTab.dataset.tabletopActionTab;
+    }
+  }
+
+  currentMode = nextMode;
+
+  elements.tabs?.forEach(tab => {
+    const selected = tab.dataset.tabletopActionTab === currentMode;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    tab.classList.toggle("is-active", selected);
+
+    if (selected && focusTab) {
+      tab.focus({ preventScroll: true });
+    }
+  });
+
+  elements.panels?.forEach(panel => {
+    panel.hidden = panel.dataset.tabletopActionPanel !== currentMode;
+  });
+
+  if (persist) {
+    globalScope.dndStorage?.setItem(MODE_PREFERENCE_KEY, currentMode);
+  }
+
+  if (isVisible() && globalScope.TabletopMode.getPanel() === "actions") renderActionPanel(currentMode);
+}
+
+  function handleTabKeydown(event) {
+    const keys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const tabs = elements.tabs || [];
+    const index = tabs.indexOf(event.currentTarget);
+    let nextIndex = index;
+    if (event.key === "ArrowLeft" || event.key === "ArrowUp") nextIndex = (index - 1 + tabs.length) % tabs.length;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") nextIndex = (index + 1) % tabs.length;
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = tabs.length - 1;
+    const nextTab = tabs[nextIndex];
+    if (nextTab) setMode(nextTab.dataset.tabletopActionTab, { focusTab: true });
+  }
+
+  function init() {
+    Object.assign(elements, {
+      notice: document.getElementById("tabletop-actions-notice"),
+      weaponSummary: document.getElementById("tabletop-weapon-summary"),
+      weaponRuleSection: document.getElementById("tabletop-weapon-rule-summary-section"),
+      weaponRuleSummary: document.getElementById("tabletop-weapon-rule-summary"),
+      manage: document.getElementById("tabletop-action-manage"),
+      notes: document.getElementById("tabletop-action-notes"),
+      tabs: Array.from(document.querySelectorAll("[data-tabletop-action-tab]")),
+      panels: Array.from(document.querySelectorAll("[data-tabletop-action-panel]"))
+    });
+    if (!elements.weaponSummary || !elements.panels.length || !globalScope.ActionPanel) return;
+    initialized = true;
+    const preferences = getActionPreferences();
+    actionPreferencesKey = JSON.stringify([preferences.customActions, preferences.hiddenKeys]);
+
+    elements.tabs.forEach(tab => {
+      tab.addEventListener("click", () => setMode(tab.dataset.tabletopActionTab));
+      tab.addEventListener("keydown", handleTabKeydown);
+    });
+    elements.manage?.addEventListener("click", () => openActionManager(elements.manage));
+    if (elements.notes) {
+      elements.notes.value = getActionPreferences().notes || "";
+      elements.notes.addEventListener("input", () => {
+        globalScope.TabletopMode?.setTabletopActionNotes?.(elements.notes.value);
+      });
+    }
+    document.addEventListener("input", scheduleRender);
+    document.addEventListener("change", scheduleRender);
+    document.addEventListener("inventory:change", scheduleRender);
+    globalScope.addEventListener("actionpanelchange", scheduleRender);
+    globalScope.addEventListener("tabletopstatechange", scheduleRender);
+    globalScope.addEventListener("tabletopactionpreferenceschange", handleActionPreferencesChange);
+    globalScope.addEventListener("dicerollmodechange", scheduleRender);
+    globalScope.addEventListener("modechange", scheduleRender);
+    globalScope.addEventListener("tabletop-panelchange", event => {
+      if (event.detail?.panel === "actions" || event.detail?.panel === "spells") scheduleRender();
+    });
+
+    const sourcePanel = document.getElementById("tab-actions");
+    if (sourcePanel && globalScope.MutationObserver) {
+      new MutationObserver(scheduleRender).observe(sourcePanel, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        characterData: true
+      });
+    }
+
+    basicExpanded = globalScope.dndStorage?.getItem(BASIC_EXPANDED_KEY) === "true";
+    setMode(globalScope.dndStorage?.getItem(MODE_PREFERENCE_KEY), {
+      persist: false
+    });
+    render();
+  }
+
+  globalScope.TabletopActions = Object.freeze({
+    getMode: () => currentMode, setMode, getActionResourceState, consumeActionResource
+  });
+
+  if (typeof document !== "undefined") {
+    document.addEventListener("DOMContentLoaded", init);
+  }
+})(typeof window !== "undefined" ? window : globalThis);

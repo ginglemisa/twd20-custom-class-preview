@@ -1,0 +1,1735 @@
+/* ===== Basic Tab ===== */
+.hp-card,
+.mini-stat-card {
+  padding: 0.95rem 1rem;
+}
+
+:where(html:not([data-ui-theme="warm"])) .hp-card,
+:where(html:not([data-ui-theme="warm"])) .mini-stat-card {
+  border: 1px solid rgba(151, 168, 201, 0.26);
+  border-radius: 1.25rem;
+  box-shadow: 0 4px 14px rgba(18, 33, 68, 0.055);
+}
+
+:where(html[data-ui-theme="warm"]) .hp-card,
+:where(html[data-ui-theme="warm"]) .mini-stat-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+#tab-basic .mini-stat-card {
+  padding: 0.85rem;
+}
+
+:where(html:not([data-ui-theme="warm"])) #tab-basic .mini-stat-card {
+  border-radius: 1.1rem;
+}
+
+:where(html[data-ui-theme="warm"]) #tab-basic .mini-stat-card {
+  border-radius: var(--radius-lg);
+}
+
+.hp-title,
+.mini-stat-label {
+  margin-bottom: 0.35rem;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* 數值頁各區的小標題（屬性與調整值、專長、職業筆記區）：h3 套用和上面欄位標籤相同的樣式，不用一般區塊的大標題。 */
+#tab-basic .section-mini-title {
+  margin: 0 0 0.6rem;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+
+.hp-title {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.basic-overview {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.basic-overview-group {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+/* 可點開角色能力視窗的標題（職業、等級、背景、種族）：強調色加「›」，和不能點的標題（角色名稱、陣營）區分。 */
+#tab-basic .mini-stat-label--features {
+  color: var(--accent-strong);
+}
+
+#tab-basic .mini-stat-label--features:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.field-details-arrow {
+  margin-left: 0.2em;
+  font-size: 1.2em;
+  line-height: 1;
+}
+
+.basic-row {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.basic-row--identity,
+.basic-row--class-level {
+  grid-template-columns: 1fr;
+}
+
+.basic-row--origin {
+  grid-template-columns: 1fr;
+}
+
+/* 最大HP／當前HP／生命骰三欄等寬；AC／速度／被動察覺／先攻四欄等寬。 */
+.basic-row--vitals .basic-metric-values {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.basic-row--combat .basic-metric-values {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.basic-row--combat .speed-current-display {
+  width: 100%;
+  height: 3rem;
+  min-height: 3rem;
+}
+
+.basic-combat-field {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+}
+
+.basic-pair-card {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+/* 角色名稱｜陣營、職業｜等級、背景｜種族三行右欄同寬，中間的欄線對齊；
+   用百分比而非 fr，自訂背景多出「修改背景」那一欄時右欄寬度也不變。 */
+.basic-pair-card--identity,
+.basic-pair-card--class-level,
+.basic-pair-card--equal {
+  grid-template-columns: minmax(0, 1fr) max(7.5rem, 35%);
+}
+
+.basic-pair-card--identity #alignment {
+  width: 100%;
+  min-height: 3rem;
+}
+
+.basic-pair-field--level {
+  width: 100%;
+}
+
+.hit-die-size {
+  white-space: nowrap;
+}
+
+@container (max-width: 6.5rem) {
+  .hit-die-size {
+    display: none;
+  }
+}
+
+.basic-pair-field--level select {
+  width: 100%;
+  min-height: 2.9rem;
+}
+
+.basic-pair-field--hit-dice select {
+  width: 100%;
+  min-height: 3rem;
+}
+
+/* 開了兼職時的生命骰按鈕（C4，決定 13）：外框、高度、字重同原本的下拉，沒有下拉箭頭；按了開生命骰視窗。 */
+#tab-basic .mini-stat-card .hit-dice-button {
+  width: 100%;
+  min-width: 0;
+  min-height: 3rem;
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--input-bg);
+  color: var(--text);
+  box-shadow: none;
+  font-size: var(--fs-base);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: none;
+  translate: none;
+  cursor: pointer;
+}
+
+#tab-basic .mini-stat-card .hit-dice-button:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html #tab-basic .mini-stat-card .hit-dice-button:not(:disabled):hover {
+    border-color: var(--accent);
+  }
+}
+
+/* 子職列：子職本身一格；子職附帶的選項（大地結社地貌這類，C3 定案 A8、C11）整行寬、接在子職下面。全部隱藏時整列連同分隔線一起隱藏。 */
+.basic-pair-card--class-level .class-feature-options {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+}
+
+.basic-pair-card--class-level .class-feature-options:not(:has(> .class-feature-option:not(.is-hidden))) {
+  display: none;
+}
+
+:where(html:not([data-ui-theme="warm"])) .basic-pair-card--class-level .class-feature-options {
+  border-top: 1px solid rgba(151, 168, 201, 0.2);
+}
+
+:where(html[data-ui-theme="warm"]) .basic-pair-card--class-level .class-feature-options {
+  border-top: 1px solid var(--border);
+}
+
+.basic-pair-card--class-level .class-feature-option {
+  flex: 1 1 8rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.basic-pair-card--class-level .class-feature-option:not(.class-feature-option--subclass) {
+  flex-basis: 100%;
+}
+
+/* 數值頁最上面一框（兼職 C3 收合，使用者 12-02 擴充）：角色名稱／陣營、職業／等級（含兼職）、背景／種族三列在同一個外框
+   （#basic-identity-box，外觀照 .mini-stat-card），框裡三列不再各自有框，列和列之間一條分隔線（同子職列）。
+   右上角的小箭頭和「陣營」同一行、同高（19px），點擊範圍往外擴（B16），一次收合三列；收合後每列只剩標題與一行文字
+   （字只比標題大一點），子職附帶的選項照樣顯示、可以選，上面加小標題（data-collapsed-label）。 */
+#tab-basic .basic-identity-box {
+  position: relative;
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+#tab-basic .basic-identity-box .mini-stat-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#tab-basic .basic-identity-box > .basic-row + .basic-row {
+  padding-top: 0.85rem;
+}
+
+:where(html:not([data-ui-theme="warm"])) #tab-basic .basic-identity-box > .basic-row + .basic-row {
+  border-top: 1px solid rgba(151, 168, 201, 0.2);
+}
+
+:where(html[data-ui-theme="warm"]) #tab-basic .basic-identity-box > .basic-row + .basic-row {
+  border-top: 1px solid var(--border);
+}
+
+/* 「隱藏警告」：在外框上方、靠右；沒有警告時（按鈕隱藏）這一列不佔位。 */
+.basic-identity-tools {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+  margin-bottom: -0.35rem;
+}
+
+.basic-identity-tools:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+#tab-basic .mini-stat-card .basic-overview-toggle,
+#tab-basic .basic-identity-box > .basic-overview-toggle {
+  position: absolute;
+  top: 0.85rem;
+  right: 0.85rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  min-width: 0;
+  height: 19px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+#tab-basic .basic-identity-box > .basic-overview-toggle::before {
+  content: "";
+  position: absolute;
+  inset: -7px -6px;
+}
+
+#tab-basic .basic-identity-box > .basic-overview-toggle:hover {
+  transform: none;
+  translate: none;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+}
+
+.basic-overview-toggle svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 160ms ease;
+}
+
+.basic-overview-toggle[aria-expanded="false"] svg {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .basic-overview-toggle svg {
+    transition: none;
+  }
+}
+
+/* 展開時「陣營」標題右邊留給箭頭。 */
+#tab-basic .basic-identity-box .basic-pair-field--alignment > .mini-stat-label {
+  padding-right: 2rem;
+}
+
+.basic-summary {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.basic-summary--first {
+  padding-right: 2rem;
+}
+
+.basic-summary[hidden] {
+  display: none;
+}
+
+.basic-summary__head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 19px;
+}
+
+.basic-summary__head .mini-stat-label {
+  width: auto;
+  margin: 0;
+}
+
+.basic-summary__slash {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.basic-summary__text {
+  margin: 0.3rem 0 0;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+.basic-summary__segment {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.basic-identity-box[data-collapsed] :is(.basic-pair-card--identity, .basic-pair-card--equal) > :is(.basic-pair-field, .race-options),
+.basic-identity-box[data-collapsed] .basic-pair-card--class-level > :is(.basic-pair-field--class, .basic-pair-field--level, .multiclass-footer),
+.basic-identity-box[data-collapsed] .class-feature-option--subclass,
+.basic-identity-box[data-collapsed] .multiclass-entry > :not(.class-feature-options) {
+  display: none;
+}
+
+.basic-identity-box[data-collapsed] :is(.class-feature-options, .multiclass-entry) {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.basic-identity-box[data-collapsed] .class-feature-options:not(:has(> .class-feature-option:not(.is-hidden):not(.class-feature-option--subclass))),
+.basic-identity-box[data-collapsed] .multiclass-entry:not(:has(.class-feature-option:not(.is-hidden):not(.class-feature-option--subclass))),
+.basic-identity-box[data-collapsed] .multiclass-entries:not(:has(.class-feature-option:not(.is-hidden):not(.class-feature-option--subclass))) {
+  display: none;
+}
+
+.basic-identity-box[data-collapsed] .class-feature-option[data-collapsed-label]::before {
+  content: attr(data-collapsed-label);
+  display: block;
+  margin: 0 0 0.35rem;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.basic-pair-card--class-level .class-feature-option select {
+  width: 100%;
+  margin: 0;
+  font-weight: 800;
+  text-align: left;
+}
+
+/* 兼職（C2，multiclass-ui.js）：開了兼職時，職業卡片在起始職業下面接著每個兼職一組（「兼職 ›…移除｜等級 ›」、下拉、子職列），
+   最下面一列是「＋新增兼職」與總等級；欄線和上面的「職業｜等級」對齊，組和組之間的分隔線同子職列。沒開兼職時都不出現、不預留空間。 */
+.multiclass-entries,
+.multiclass-footer {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.multiclass-entries {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.multiclass-entries[hidden],
+.multiclass-footer[hidden] {
+  display: none;
+}
+
+.multiclass-entry,
+.multiclass-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max(7.5rem, 35%);
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+}
+
+.multiclass-footer {
+  align-items: start;
+}
+
+:where(html:not([data-ui-theme="warm"])) :is(.multiclass-entry, .multiclass-footer) {
+  border-top: 1px solid rgba(151, 168, 201, 0.2);
+}
+
+:where(html[data-ui-theme="warm"]) :is(.multiclass-entry, .multiclass-footer) {
+  border-top: 1px solid var(--border);
+}
+
+.multiclass-entry .basic-pair-field {
+  min-width: 0;
+}
+
+.multiclass-entry select,
+.multiclass-entry select option {
+  font-weight: 800;
+}
+
+.multiclass-entry select {
+  width: 100%;
+  min-height: 2.9rem;
+  margin: 0;
+}
+
+/* 標籤列：「兼職 ›」靠左，「移除」在同一欄的右端；右欄「等級 ›」另起，中間留欄距加上「移除」右邊的空白（S3）。 */
+.multiclass-entry__label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 24px;
+  margin-bottom: 0.35rem;
+}
+
+.multiclass-entry__label-row > .mini-stat-label {
+  margin-bottom: 0;
+}
+
+.multiclass-entry__level > .mini-stat-label {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+/* C3 起兼職那一組的「兼職 ›」「等級 ›」是按鈕（打開那個職業的角色能力視窗），高度照標籤列。 */
+#tab-basic .multiclass-entry__level > button.mini-stat-label {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+#tab-basic .mini-stat-card .multiclass-remove {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 24px;
+  margin: 0 0.4rem 0 0;
+  padding: 0 0.35em;
+  border: 0;
+  border-radius: var(--radius-sm, 4px);
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+#tab-basic .mini-stat-card .multiclass-remove:hover {
+  transform: none;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .multiclass-remove:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+}
+
+.multiclass-remove:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+/* 子職列：照起始職業的子職列，但不再畫分隔線（每一組上面已經有一條）。 */
+.basic-pair-card--class-level .multiclass-entry > .class-feature-options {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.multiclass-entry__note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+/* 「兼職」標題下的「新增職業」（C3，取代 C2 的虛線「＋新增兼職」）：一般的實線框按鈕（B6）；停用照全站按鈕的停用樣子。 */
+#tab-basic .mini-stat-card .multiclass-add {
+  width: 100%;
+  min-height: 2.9rem;
+  margin: 0;
+  font-weight: 800;
+}
+
+.multiclass-add[hidden] {
+  display: none;
+}
+
+.multiclass-footer__note {
+  margin: 0.35rem 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.multiclass-footer__note[hidden] {
+  display: none;
+}
+
+/* 總等級：自動算出的數字（--auto-value），點了開計算浮層；不是可以輸入的欄位。 */
+#tab-basic .multiclass-total {
+  min-height: 2.9rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  caret-color: transparent;
+  color: var(--auto-value);
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  text-align: center;
+  cursor: pointer;
+}
+
+.basic-pair-card--equal {
+  align-content: start;
+}
+
+.basic-pair-card--equal .race-options {
+  grid-column: 1 / -1;
+  padding-top: 0.75rem;
+}
+
+:where(html:not([data-ui-theme="warm"])) .basic-pair-card--equal .race-options {
+  border-top: 1px solid rgba(151, 168, 201, 0.2);
+}
+
+:where(html[data-ui-theme="warm"]) .basic-pair-card--equal .race-options {
+  border-top: 1px solid var(--border);
+}
+
+.basic-pair-field,
+.basic-single-card {
+  min-width: 0;
+}
+
+.race-select-control {
+  display: flex;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.race-select-control #race {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.race-size-select {
+  width: 6rem;
+  min-width: 6rem;
+  margin: 0;
+  font-weight: 800;
+}
+
+.race-size-select option {
+  font-weight: 800;
+}
+
+/* 種族沒有血統等選單、只剩體型選單時（例如兩種體型的自訂種族），體型選單撐滿整列。 */
+.race-options--size-only > .race-option-choices {
+  display: none;
+}
+
+.race-options--size-only > .race-size-select {
+  flex: 1 1 auto;
+  width: 100%;
+}
+
+.basic-metric-card {
+  min-width: 0;
+}
+
+.basic-metric-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: stretch;
+}
+
+.basic-metric-values > * {
+  min-width: 0;
+}
+
+.basic-metric-values > select {
+  width: 100%;
+  min-height: 3rem;
+}
+
+/* 極窄角色卡：先增加欄位寬度，不縮小文字或擠壓控制項。 */
+@media (max-width: 359.98px) {
+  .basic-pair-card--identity,
+  .basic-pair-card--class-level,
+  .basic-pair-card--equal,
+  .multiclass-entry,
+  .multiclass-footer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 改兩欄：生命骰自成一列，AC／速度、被動察覺／先攻排成 2×2。 */
+  .basic-row--vitals .basic-metric-values,
+  .basic-row--combat .basic-metric-values {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .basic-row--vitals .basic-pair-field--hit-dice {
+    grid-column: span 2;
+  }
+}
+
+#hit-die-label .hit-die-size {
+  display: inline;
+}
+
+.hp-value,
+#ac-display,
+#hp-display {
+  color: var(--accent);
+  font-size: var(--fs-2xl);
+  font-weight: 900;
+}
+
+#tab-basic #hp-display,
+#tab-basic #ac-display,
+#tab-basic .speed-current-display,
+#tab-basic .character-name-display,
+#tab-basic .basic-display-checkbox,
+#tab-basic .tight-input,
+#tab-basic .hp-card input[type="number"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0.7rem 0.85rem;
+  color: var(--text);
+  text-align: center;
+  font-size: var(--fs-xl);
+  font-weight: 800;
+}
+
+:where(html:not([data-ui-theme="warm"])) #tab-basic #hp-display,
+:where(html:not([data-ui-theme="warm"])) #tab-basic #ac-display,
+:where(html:not([data-ui-theme="warm"])) #tab-basic .speed-current-display,
+:where(html:not([data-ui-theme="warm"])) #tab-basic .character-name-display,
+:where(html:not([data-ui-theme="warm"])) #tab-basic .basic-display-checkbox,
+:where(html:not([data-ui-theme="warm"])) #tab-basic .tight-input,
+:where(html:not([data-ui-theme="warm"])) #tab-basic .hp-card input[type="number"] {
+  border-radius: 1rem;
+  border: 1px solid rgba(151, 168, 201, 0.34);
+  background: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 2px rgba(22, 38, 80, 0.04);
+}
+
+:where(html[data-ui-theme="warm"]) #tab-basic #hp-display,
+:where(html[data-ui-theme="warm"]) #tab-basic #ac-display,
+:where(html[data-ui-theme="warm"]) #tab-basic .speed-current-display,
+:where(html[data-ui-theme="warm"]) #tab-basic .character-name-display,
+:where(html[data-ui-theme="warm"]) #tab-basic .basic-display-checkbox,
+:where(html[data-ui-theme="warm"]) #tab-basic .tight-input,
+:where(html[data-ui-theme="warm"]) #tab-basic .hp-card input[type="number"] {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface-strong);
+  box-shadow: none;
+}
+
+#tab-basic #hp-display,
+#tab-basic #ac-display,
+#tab-basic .speed-current-display {
+  margin-left: 0;
+}
+
+/* 數字的字色：自動算出來的是 --auto-value，玩家自己填的是一般字色（--text）。
+   開關控制的數字看自動計算開關（.manual-key-stats 是關），屬性調整值與技能分組的調整值一直是自動算的。
+   武器攻擊的命中、傷害看武器攻擊自己的 AUTO 開關（.is-automated）；用 ID 層級蓋過暗色主題把自動欄位改回一般字色的規則。 */
+#tab-basic:not(.manual-key-stats) :is(#hp-display, #ac-display, #speed-display, #passive-perception, #initiative-input),
+#tab-skills:not(.manual-key-stats) :is(.save-pair, .skill-cell) input[type="text"],
+#tab-spells:not(.manual-key-stats) :is(#spell-adjustment, #spell-save-dc, #spell-attack-bonus),
+#tab-actions .weapon-attack-fields input.attack-calculation-trigger.is-automated,
+#tab-basic .modifier,
+#tab-skills .skill-group-mod {
+  color: var(--auto-value);
+}
+
+/* 自動算出的數字點了會開計算說明（rule-tips.js）；外觀不變，只把滑鼠游標換成手指。 */
+:is(#tab-basic, #tab-skills, #tab-spells):not(.manual-key-stats) [data-calculation] {
+  cursor: pointer;
+}
+
+#tab-basic .derived-stat-input {
+  margin: 0;
+  caret-color: transparent;
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease, color 160ms ease;
+}
+
+#tab-basic .derived-stat-input[readonly] {
+  cursor: default;
+}
+
+#tab-basic.manual-key-stats .derived-stat-input {
+  caret-color: auto;
+  cursor: text;
+}
+
+#tab-basic.manual-key-stats .derived-stat-input:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+#tab-basic .basic-display-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  cursor: pointer;
+  position: relative;
+}
+
+#tab-basic .basic-display-checkbox::after {
+  content: "";
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+:where(html:not([data-ui-theme="warm"])) #tab-basic .basic-display-checkbox::after {
+  border: 1.5px solid rgba(110, 110, 110, 0.72);
+  border-radius: 0.16rem;
+  background:
+    linear-gradient(135deg, transparent 36%, rgba(110, 110, 110, 0.86) 37%, rgba(110, 110, 110, 0.86) 43%, transparent 44%) center/100% 100%,
+    linear-gradient(225deg, transparent 36%, rgba(110, 110, 110, 0.86) 37%, rgba(110, 110, 110, 0.86) 43%, transparent 44%) center/100% 100%,
+    linear-gradient(315deg, transparent 36%, rgba(110, 110, 110, 0.86) 37%, rgba(110, 110, 110, 0.86) 43%, transparent 44%) center/100% 100%,
+    linear-gradient(45deg, transparent 36%, rgba(110, 110, 110, 0.86) 37%, rgba(110, 110, 110, 0.86) 43%, transparent 44%) center/100% 100%,
+    linear-gradient(180deg, #ffffff 0%, #f5f8ff 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.92), 0 1px 2px rgba(22, 38, 80, 0.08);
+}
+
+:where(html[data-ui-theme="warm"]) #tab-basic .basic-display-checkbox::after {
+  border: 1.5px solid var(--border);
+  border-radius: 0.16rem;
+  background:
+    linear-gradient(135deg, transparent 36%, var(--surface-muted) 37%, var(--surface-muted) 43%, transparent 44%) center/100% 100%,
+    linear-gradient(225deg, transparent 36%, var(--surface-muted) 37%, var(--surface-muted) 43%, transparent 44%) center/100% 100%,
+    linear-gradient(315deg, transparent 36%, var(--surface-muted) 37%, var(--surface-muted) 43%, transparent 44%) center/100% 100%,
+    linear-gradient(45deg, transparent 36%, var(--surface-muted) 37%, var(--surface-muted) 43%, transparent 44%) center/100% 100%,
+    var(--surface-strong);
+  box-shadow: none;
+}
+
+html[data-theme="dark"] #tab-basic .basic-display-checkbox::after {
+  border-color: var(--text-muted);
+  background:
+    linear-gradient(135deg, transparent 36%, var(--text-muted) 37%, var(--text-muted) 43%, transparent 44%) center/100% 100%,
+    linear-gradient(225deg, transparent 36%, var(--text-muted) 37%, var(--text-muted) 43%, transparent 44%) center/100% 100%,
+    linear-gradient(315deg, transparent 36%, var(--text-muted) 37%, var(--text-muted) 43%, transparent 44%) center/100% 100%,
+    linear-gradient(45deg, transparent 36%, var(--text-muted) 37%, var(--text-muted) 43%, transparent 44%) center/100% 100%,
+    var(--surface-soft);
+  box-shadow: none;
+}
+
+:where(html:not([data-ui-theme="warm"])) #tab-basic .basic-display-checkbox:checked::after {
+  border-color: rgba(40, 82, 214, 0.78);
+  background:
+    linear-gradient(135deg, transparent 34%, rgba(40, 82, 214, 0.96) 35%, rgba(40, 82, 214, 0.96) 44%, transparent 45%) center/100% 100%,
+    linear-gradient(225deg, transparent 34%, rgba(40, 82, 214, 0.96) 35%, rgba(40, 82, 214, 0.96) 44%, transparent 45%) center/100% 100%,
+    linear-gradient(315deg, transparent 34%, rgba(40, 82, 214, 0.96) 35%, rgba(40, 82, 214, 0.96) 44%, transparent 45%) center/100% 100%,
+    linear-gradient(45deg, transparent 34%, rgba(40, 82, 214, 0.96) 35%, rgba(40, 82, 214, 0.96) 44%, transparent 45%) center/100% 100%,
+    linear-gradient(180deg, #ffffff 0%, #dfe5f0 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.96), 0 2px 6px rgba(40, 82, 214, 0.18);
+}
+
+:where(html[data-ui-theme="warm"]) #tab-basic .basic-display-checkbox:checked::after {
+  border-color: var(--accent);
+  background:
+    linear-gradient(135deg, transparent 34%, var(--action-fill) 35%, var(--action-fill) 44%, transparent 45%) center/100% 100%,
+    linear-gradient(225deg, transparent 34%, var(--action-fill) 35%, var(--action-fill) 44%, transparent 45%) center/100% 100%,
+    linear-gradient(315deg, transparent 34%, var(--action-fill) 35%, var(--action-fill) 44%, transparent 45%) center/100% 100%,
+    linear-gradient(45deg, transparent 34%, var(--action-fill) 35%, var(--action-fill) 44%, transparent 45%) center/100% 100%,
+    var(--surface-strong);
+  box-shadow: none;
+}
+
+html[data-theme="dark"] #tab-basic .basic-display-checkbox:checked::after {
+  content: "✓";
+  display: grid;
+  place-items: center;
+  border-color: var(--accent);
+  font-size: 1rem;
+  font-weight: 950;
+  line-height: 1;
+}
+
+html:where(:not([data-ui-theme="warm"]))[data-theme="dark"] #tab-basic .basic-display-checkbox:checked::after {
+  background: var(--accent);
+  color: #071521;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+html:where([data-ui-theme="warm"])[data-theme="dark"] #tab-basic .basic-display-checkbox:checked::after {
+  background: var(--action-fill);
+  color: var(--on-accent);
+  box-shadow: none;
+}
+
+:where(html:not([data-ui-theme="warm"])) #tab-basic .basic-display-checkbox:focus-visible {
+  border-color: rgba(36, 93, 255, 0.55);
+  box-shadow: 0 0 0 4px rgba(36, 93, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+:where(html[data-ui-theme="warm"]) #tab-basic .basic-display-checkbox:focus-visible {
+  border-color: var(--accent);
+  box-shadow: none; outline: 2px solid var(--focus-ring); outline-offset: 2px;
+}
+
+html[data-theme="dark"] #tab-basic .basic-display-checkbox:checked {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+html[data-theme="dark"] #tab-basic .basic-display-checkbox:focus-visible {
+  border-color: var(--accent);
+}
+
+html:where(:not([data-ui-theme="warm"]))[data-theme="dark"] #tab-basic .basic-display-checkbox:focus-visible {
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+
+html:where([data-ui-theme="warm"])[data-theme="dark"] #tab-basic .basic-display-checkbox:focus-visible {
+  box-shadow: none; outline: 2px solid var(--focus-ring); outline-offset: 2px;
+}
+
+#tab-basic .mini-stat-card input[type="number"],
+#tab-basic .mini-stat-card button,
+.tight-input {
+  min-height: 2.7rem;
+  font-size: var(--fs-base);
+}
+
+#class,
+#class option,
+#level,
+#level option,
+#lifedicen,
+#lifedicen option,
+#background,
+#background option,
+#race,
+#race option,
+#alignment,
+#alignment option {
+  font-weight: 800;
+}
+
+/* 名字：外觀比照自動計算的數值框，點了開「修改角色名稱」對話框（tabletop-mode.js），不是輸入框。
+   和旁邊的陣營下拉等高；單行顯示，太長以「…」截斷。 */
+.basic-pair-field--name {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+#tab-basic .mini-stat-card button.character-name-display {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 3rem;
+  margin: 0;
+  padding: 0.35rem 0.85rem;
+  color: var(--text);
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  line-height: 1.4;
+  transform: none;
+  translate: none;
+  cursor: pointer;
+}
+
+.character-name-display__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#tab-basic .mini-stat-card button.character-name-display.is-placeholder {
+  color: var(--text-muted);
+  font-size: var(--fs-base);
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html #tab-basic .mini-stat-card button.character-name-display:hover {
+    border-color: var(--accent);
+  }
+}
+
+/* 六大屬性：同一個設計（縮寫、調整值框、屬性值輸入框）依寬度縮放。
+   - 720px 以上：一列六格的原尺寸。
+   - 360–719px：一列六格，字級、高度、內距照每格寬度（--ability-cell）等比例縮小，各自以原尺寸為上限，到 720px 剛好接上。
+   - 360px 以下：三欄兩列的緊湊版。
+   調整值的數字放大到貼近框緣，框只比數字高一點。 */
+.ability-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (min-width: 360px) {
+  #tab-basic .ability-grid {
+    /* 4.4rem：頁面與區塊左右內距加上五個格距的近似值；390px 時每格約 51px。 */
+    --ability-cell: calc((100vw - 4.4rem) / 6);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: min(0.5rem, 1vw);
+  }
+}
+
+.ability {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+  min-height: 0;
+  padding: 0.5rem;
+}
+
+@media (min-width: 360px) {
+  #tab-basic .ability {
+    gap: min(0.8rem, calc(var(--ability-cell) * 0.12));
+    padding: min(0.95rem, calc(var(--ability-cell) * 0.14)) min(0.5rem, calc(var(--ability-cell) * 0.07));
+  }
+}
+
+:where(html:not([data-ui-theme="warm"])) .ability {
+  border: 1px solid rgba(151, 168, 201, 0.26);
+  border-radius: 1.25rem;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(241, 246, 255, 0.88) 100%);
+  box-shadow: 0 4px 14px rgba(18, 33, 68, 0.05);
+}
+
+:where(html[data-ui-theme="warm"]) .ability {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  box-shadow: none;
+}
+
+.ability-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+@media (min-width: 360px) and (max-width: 719.98px) {
+  #tab-basic .ability-title {
+    font-size: clamp(0.75rem, calc(var(--ability-cell) * 0.27), 0.9rem);
+    letter-spacing: 0.06em;
+  }
+}
+
+.modifier {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.7rem;
+  margin: 0;
+  color: var(--text);
+  font-size: 1.9rem;
+  font-weight: 900;
+}
+
+@media (min-width: 360px) {
+  #tab-basic .modifier {
+    min-height: min(3rem, calc(var(--ability-cell) * 0.62));
+    font-size: min(1.9rem, calc(var(--ability-cell) * 0.42));
+  }
+}
+
+:where(html:not([data-ui-theme="warm"])) .modifier {
+  border: 1px solid rgba(128, 148, 184, 0.28);
+  border-radius: 0.95rem;
+  background: linear-gradient(180deg, var(--classic-tint-bg) 0%, var(--classic-tint-bg) 100%);
+}
+
+:where(html[data-ui-theme="warm"]) .modifier {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+.modifier-main {
+  white-space: nowrap;
+}
+
+.ability-score {
+  appearance: textfield;
+  -moz-appearance: textfield;
+  color: var(--text);
+  font-weight: 900;
+  text-align: center;
+}
+
+/* 帶 #tab-basic：蓋過數值頁輸入框共用的字級、內距與最小高度。 */
+#tab-basic .ability-score {
+  min-height: 2.5rem;
+  padding: 0;
+  font-size: 1rem;
+}
+
+/* 輸入框的字不低於 16px（iOS 聚焦時才不會放大畫面）；提示字不受限，跟著格子縮小。 */
+@media (min-width: 360px) {
+  #tab-basic .ability-score {
+    min-height: min(3rem, calc(var(--ability-cell) * 0.68));
+  }
+
+  #tab-basic .ability-score::placeholder {
+    font-size: min(1rem, calc(var(--ability-cell) * 0.26));
+  }
+}
+
+:where(html:not([data-ui-theme="warm"])) .ability-score {
+  border: 1px solid rgba(151, 168, 201, 0.34);
+  border-radius: 0.95rem;
+  background: #fff;
+}
+
+:where(html[data-ui-theme="warm"]) .ability-score {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-strong);
+}
+
+.ability-score::-webkit-inner-spin-button,
+.ability-score::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+/* 魔法物品的 ✦（.skill-tip 按鈕，點了開規則說明浮層寫內容與物品）：屬性格 STR 等縮寫右側（有效值），
+   技能頁的技能名稱旁（優勢、技能加值）與「技能」標題旁（所有檢定、熟練加值）。沒有物品影響時不出現。 */
+.ability-title button.ability-effect-tip,
+.skill-name button.skill-effect-tip,
+.skill-section-heading button.skill-effect-tip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  width: auto;
+  min-width: 24px;
+  min-height: 24px;
+  margin: 0.2rem 0 0 0.1rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent-strong);
+  font-size: var(--fs-sm);
+  line-height: 1;
+  text-decoration: none;
+}
+
+.ability-title button.ability-effect-tip:hover,
+.ability-title button.ability-effect-tip:active,
+.skill-name button.skill-effect-tip:hover,
+.skill-name button.skill-effect-tip:active,
+.skill-section-heading button.skill-effect-tip:hover,
+.skill-section-heading button.skill-effect-tip:active {
+  background: transparent;
+  color: var(--accent);
+  box-shadow: none;
+  transform: none;
+}
+
+.ability-title button.ability-effect-tip:focus-visible,
+.skill-name button.skill-effect-tip:focus-visible,
+.skill-section-heading button.skill-effect-tip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* 屬性格的 ✦ 掛在 STR 等縮寫左側（圓框 A／D 在右側）：上下負邊距抵掉 24px 點擊範圍、左邊負邊距抵掉自己的寬度，
+   標題高度與縮寫的置中位置都不變。DOM 順序是縮寫、圓框、✦，用 order 排到左邊。 */
+.ability-title button.ability-effect-tip {
+  order: -1;
+  align-self: center;
+  margin: -0.3rem 0 -0.3rem -24px;
+  letter-spacing: 0;
+}
+
+/* 技能頁的 ✦ 接在文字後面：上下負邊距抵掉 24px 點擊範圍，格子與標題高度不變。 */
+.skill-name button.skill-effect-tip,
+.skill-section-heading button.skill-effect-tip {
+  margin: -0.25rem 0 -0.25rem 0.1rem;
+  vertical-align: middle;
+  font-weight: 400;
+}
+
+/* 永久的優勢與劣勢：文字右側的圓框 A／D（.roll-mode-badge 按鈕，圓框是 .info-icon，顏色跟著所在文字），
+   點了開規則說明浮層寫來源。按鈕固定 1.5em 見方，上下負邊距讓所在列的高度不變；
+   選擇器帶 #tab-basic，蓋過數值頁卡片按鈕的最小高度與字級。 */
+:is(.tab-content, #tab-basic) button.roll-mode-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5em;
+  min-width: 0;
+  height: 1.5em;
+  min-height: 0;
+  margin: -0.25em 0 -0.25em 0.2em;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: 0;
+  line-height: 1;
+  text-decoration: none;
+  vertical-align: middle;
+  transition: none;
+}
+
+button.roll-mode-badge .info-icon {
+  margin-left: 0;
+}
+
+button.roll-mode-badge:hover,
+button.roll-mode-badge:active {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  transform: none;
+  translate: none;
+}
+
+button.roll-mode-badge:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--accent));
+  outline-offset: 1px;
+}
+
+/* 置中的豁免名稱與 STR／DEX 縮寫：右邊負邊距抵掉圓框自己的寬度，名稱仍在格子正中間（和沒有圓框的格子對齊）。
+   豁免名稱整塊是勾選熟練的透明勾選框，圓框疊在它上面才點得到（點圓框不會切換熟練）。 */
+:is(.tab-content, #tab-basic) .ability-title button.roll-mode-badge {
+  margin-right: -1.7em;
+}
+
+/* 一列六格的窄版（360–719px）縮寫旁放不下標記：改放在方框上方、置中，✦ 在左、圓框在右；
+   只有一個時置中。有任何一格有標記時，整排方框一起往下讓出一列，沒有時不留空位。 */
+@media (min-width: 360px) and (max-width: 719.98px) {
+  #tab-basic .ability-grid:has(.ability-title button) {
+    margin-top: 1.625rem;
+  }
+
+  #tab-basic .ability-title button.ability-effect-tip,
+  #tab-basic .ability-title button.roll-mode-badge {
+    position: absolute;
+    margin: 0;
+  }
+
+  #tab-basic .ability-title button.ability-effect-tip {
+    right: 50%;
+    bottom: calc(100% + 1px);
+  }
+
+  #tab-basic .ability-title button.roll-mode-badge {
+    bottom: calc(100% + 0.15rem);
+    left: 50%;
+    font-size: 0.8rem;
+  }
+
+  #tab-basic .ability-title button.ability-effect-tip:only-of-type {
+    right: auto;
+    left: 50%;
+    margin-left: -12px;
+  }
+
+  #tab-basic .ability-title button.roll-mode-badge:only-of-type {
+    margin-left: -0.75em;
+  }
+}
+
+/* 豁免名稱是 flex（gap 5px）：左邊距扣掉 gap，右邊負邊距同樣抵掉圓框的寬度與左邊距。 */
+:is(.tab-content, #tab-basic) .save-name button.roll-mode-badge {
+  position: relative;
+  z-index: 1;
+  margin-left: calc(0.2em - 5px);
+  margin-right: -1.7em;
+}
+
+/* ===== Skills ===== */
+#tab-skills {
+  container: skill-tab / inline-size;
+}
+
+#tab-skills > .section,
+.skill-detail-row > .section {
+  container: skill-section / inline-size;
+}
+
+/* 每區一致的標題列：標題、圖例或說明靠左，操作靠右，窄時換行。 */
+.skill-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-bottom: 0.6rem;
+}
+
+.skill-section-heading h3 {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 850;
+}
+
+.skill-section-heading .character-features-hint {
+  margin: 0;
+}
+
+.skill-calc-button[hidden] {
+  display: none;
+}
+
+/* 自動計算時數值唯讀，看起來是結果而不是輸入欄；關閉開關（.manual-key-stats）才回到輸入框外觀。 */
+#tab-skills:not(.manual-key-stats) .save-pair input[readonly],
+#tab-skills:not(.manual-key-stats) .skill-cell input[readonly] {
+  border-color: var(--border);
+  background: transparent;
+  box-shadow: none;
+  caret-color: transparent;
+  cursor: default;
+}
+
+/* 「填入計算值」只在自動計算關閉時出現：字級同圖例，上下負邊距抵掉按鈕高度，出現與否標題列高度不變。 */
+.skill-section-heading button.skill-calc-button {
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  margin: -0.25rem 0 -0.25rem auto;
+  padding: 0.15rem 0.5rem;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* 豁免與技能標題最右側的熟練鎖（本機偏好）：鎖住用一般字色、實心鎖身；解鎖用淡色、開口鎖。
+   上下負邊距抵掉點擊範圍，標題高度不變。 */
+.skill-section-heading button.skill-rank-lock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 2rem;
+  min-width: 2rem;
+  min-height: 2rem;
+  margin: -0.25rem -0.3rem -0.25rem auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.skill-section-heading .skill-calc-button:not([hidden]) + button.skill-rank-lock {
+  margin-left: 0;
+}
+
+.skill-section-heading button.skill-rank-lock:hover,
+.skill-section-heading button.skill-rank-lock:active {
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  translate: none;
+}
+
+.skill-section-heading button.skill-rank-lock[aria-pressed="true"] {
+  color: var(--text);
+}
+
+.skill-rank-lock svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.skill-rank-lock[aria-pressed="true"] .skill-rank-lock__shackle-open,
+.skill-rank-lock:not([aria-pressed="true"]) .skill-rank-lock__shackle-closed {
+  display: none;
+}
+
+.skill-rank-lock[aria-pressed="true"] .skill-rank-lock__body {
+  fill: currentColor;
+}
+
+/* 鎖住時點熟練記號：鎖頭晃一下；減少動態效果時改成短暫變色。 */
+.skill-rank-lock.is-nudged {
+  animation: skill-rank-lock-nudge 0.32s ease;
+}
+
+@keyframes skill-rank-lock-nudge {
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+
+@keyframes skill-rank-lock-flash {
+  50% { color: var(--accent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skill-rank-lock.is-nudged {
+    animation-name: skill-rank-lock-flash;
+  }
+}
+
+.is-rank-locked .save-name:hover,
+.is-rank-locked .skill-rank-controls:hover {
+  background: transparent;
+}
+
+.is-rank-locked .save-name input[type="checkbox"],
+.is-rank-locked .skill-rank-target,
+.is-rank-locked .skill-rank-controls input[type="checkbox"] {
+  cursor: default;
+}
+
+.skill-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.65rem;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  order: 3;
+  flex-basis: 100%;
+  /* 減少動態效果時全站的轉場是 0.01ms（dialogs.css），order 也會跟著轉場：寬度跨過下方門檻的那一格，
+     圖例會先排到鎖頭右邊、把鎖頭擠離右緣，下一格才歸位。排版屬性不做轉場。 */
+  transition: none;
+}
+
+/* 職業與專長都沒有可專精的技能時，圖例不列專精。 */
+.skill-legend [data-expertise-legend] {
+  display: none;
+}
+
+#skill-bonus-section:has(.circle-checkbox:not(:disabled)) .skill-legend [data-expertise-legend] {
+  display: inline;
+}
+
+.save-grid,
+.skill-grid {
+  display: grid;
+  margin-top: 0.6rem;
+}
+
+/* 六項豁免：物理（力量、敏捷、體質）與心智（智力、感知、魅力）各一排，寬時排成一列。 */
+.save-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.save-pair {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.save-pair label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+}
+
+/* 豁免只分有無熟練：真實勾選框透明蓋滿名稱區，符號沿用技能的 ○ ●。 */
+.save-name {
+  position: relative;
+  min-height: 2.75rem;
+  border-radius: var(--radius-sm);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.save-name:hover {
+  background: var(--accent-soft);
+}
+
+/* 用 appearance 而不是 opacity 隱藏：缺項提示的跳轉不會聚焦 opacity 為 0 的控制項。 */
+.save-name input[type="checkbox"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.save-name input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--accent));
+  outline-offset: -2px;
+}
+
+.save-name input:checked + .skill-rank-mark {
+  color: var(--accent);
+}
+
+.save-name input:checked + .skill-rank-mark::before {
+  content: "●";
+}
+
+.save-name .save-full,
+.skill-name {
+  color: var(--text-body);
+}
+
+.save-pair input[type="text"] {
+  width: 100%;
+  min-width: 0;
+  height: 2.5rem;
+  min-height: 2.5rem;
+  margin: 0;
+  padding: 0.25rem;
+  text-align: center;
+  font-size: var(--fs-xl);
+  font-weight: 800;
+}
+
+/* 18 項技能依屬性分組。窄時兩欄（力量＋敏捷＋智力／感知＋魅力）；
+   寬時外層 stack 攤平成四欄（力量＋敏捷／智力／感知／魅力）。DOM 順序即跑團模式的技能順序。 */
+.skill-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem 0.75rem;
+}
+
+.skill-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.skill-group-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0 0.1rem 0.15rem;
+  border-bottom: 2px solid var(--border-strong, var(--border));
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.skill-group-mod {
+  font-variant-numeric: tabular-nums;
+}
+
+.skill-cell {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.15rem;
+  min-height: 2.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.skill-cell input[type="text"] {
+  width: 2.75rem;
+  height: 2.25rem;
+  min-height: 2.25rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.15rem;
+  text-align: center;
+  font-size: var(--fs-base);
+  font-weight: 800;
+  background: var(--surface-strong);
+}
+
+.skill-name {
+  margin: 0;
+  font-size: var(--fs-base);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.skill-cell:has(input[data-skill-rank]:checked) .skill-name {
+  font-weight: 800;
+}
+
+/* 分組標題已列屬性；這段文字留給跑團模式讀取，不重複顯示。 */
+.skill-ability {
+  display: none;
+}
+
+/* 熟練與專精是兩個真實勾選框（存檔、PDF、提醒的唯一狀態），重疊成一個切換區。
+   未熟練時點到熟練；已熟練或專精時點到專精，互斥邏輯讓點擊依序成為 ○→●→◆→○。
+   不能專精的技能，專精 label 隱藏，只在 ○ 與 ● 之間切換。 */
+.skill-rank-controls {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  min-height: 2.75rem;
+  border-radius: var(--radius-sm);
+}
+
+.skill-rank-controls:hover {
+  background: var(--accent-soft);
+}
+
+.skill-rank-controls:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring, var(--accent));
+  outline-offset: -2px;
+}
+
+.skill-rank-mark {
+  color: var(--text-muted);
+  font-size: var(--fs-base);
+  line-height: 1;
+}
+
+.skill-rank-mark::before {
+  content: "○";
+}
+
+.skill-rank-controls:has(input[id^="prof-"]:checked) .skill-rank-mark,
+.skill-rank-controls:has(.circle-checkbox:checked) .skill-rank-mark {
+  color: var(--accent);
+}
+
+.skill-rank-controls:has(input[id^="prof-"]:checked) .skill-rank-mark::before {
+  content: "●";
+}
+
+.skill-rank-controls:has(.circle-checkbox:checked) .skill-rank-mark::before {
+  content: "◆";
+}
+
+.skill-rank-target {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  border-radius: var(--radius-sm);
+}
+
+.skill-rank-target:has(.circle-checkbox) {
+  z-index: 1;
+}
+
+.skill-rank-controls:has(input:checked) .skill-rank-target:has(.circle-checkbox) {
+  z-index: 3;
+}
+
+.skill-rank-target[hidden] {
+  display: none;
+}
+
+/* 用 appearance 而不是 opacity 隱藏：缺項提示的跳轉不會聚焦 opacity 為 0 的控制項。焦點框畫在切換區。 */
+.skill-rank-controls input[type="checkbox"] {
+  flex: 0 0 20px;
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 0;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.skill-rank-controls input[type="checkbox"]:focus-visible {
+  outline: none;
+}
+
+/* 語言與工具左右並排、等高；放不下就上下堆疊。工具增加時整列跟著變高。 */
+.skill-detail-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.95rem;
+}
+
+@container skill-tab (min-width: 40rem) {
+  .skill-detail-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container skill-section (min-width: 22rem) {
+  .skill-legend {
+    order: 0;
+    flex-basis: auto;
+  }
+}
+
+@container skill-section (min-width: 30rem) {
+  .save-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@container skill-section (min-width: 36rem) {
+  .skill-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .skill-stack--outer {
+    display: contents;
+  }
+}
+
+/* 不支援 container query 的瀏覽器（iOS 15）：技能頁寬是視窗寬減 28px、整列區塊的內寬是視窗寬減 62px，
+   上面四個門檻換算成視窗寬。 */
+@supports not (container-type: inline-size) {
+  @media (min-width: 668px) {
+    .skill-detail-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 414px) {
+    .skill-legend {
+      order: 0;
+      flex-basis: auto;
+    }
+  }
+
+  @media (min-width: 542px) {
+    .save-grid {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 638px) {
+    .skill-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .skill-stack--outer {
+      display: contents;
+    }
+  }
+}
+

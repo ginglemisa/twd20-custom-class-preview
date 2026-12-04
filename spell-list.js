@@ -1,0 +1,583 @@
+// 法術目錄（SpellCatalog）：法術資料來自 content/srd/spells 的內容檔，npm run build 產生 spell-content.generated.js
+// （spellRules、spellText，須在本檔之前載入）。本檔只建立索引與公開 API，不另存規則資料。
+// 只有角色可用的法術（spellRules 的 playable，有網站版）進入 getSpell／getAllSpells／職業法表等 API；只供查閱的 SRD 法術不在其中。
+// 使用者法術層（自創法術，user-content.js 由內容庫呼叫 setUserSpells）：getSpell、getClassIds、getDisplayName、getSchool、
+// getSpellHeader、getCastingTimes、isRitual、isConcentration、getTabletopText 認得自創法術；列清單的 getAllSpells／getSpells／getSpellIds
+// 預設也含（排在每一環最後），只有快速創角帶 { includeUser: false }。SRD 查閱用的 getReferenceSpell／getAllReferenceSpells／
+// compatSpellList、名稱轉 ID 的 resolveSpellId、物品施法的 getItemSpell、施法自動化的 getCastMetadata 等只有內建法術。
+globalThis.SpellCatalog = (() => {
+  if (typeof spellRules === "undefined" || typeof spellText === "undefined") {
+    throw new Error("法術資料（spell-content.generated.js）尚未載入：請先執行 npm run build");
+  }
+  const CLASS_IDS = Object.freeze(["bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard"]);
+
+  // spellRules 依環階、再依 spellId 排序；每個法術的紀錄只建立一次並有永久 ID。
+  const spellsById = Object.freeze(Object.fromEntries(Object.entries(spellRules)
+    .filter(([, rules]) => rules.playable)
+    .map(([spellId, rules]) => [spellId, Object.freeze({
+      spellId,
+      nameZh: rules.name,
+      nameEn: rules.nameEn,
+      get name() { return `${this.nameZh} ${this.nameEn}`; },
+      desc: spellText[spellId].desc,
+      level: rules.level
+    })])));
+
+  // 職業法表只存 ID；依環階分組由各法術的 level 決定。
+  const fullSpellIdsByClass = Object.freeze(Object.fromEntries(CLASS_IDS.map(classId => [classId,
+    Object.freeze(Object.keys(spellsById).filter(spellId => spellRules[spellId].classes.includes(classId)))])));
+
+  const classIdsBySpellId = new Map();
+  for (const [classId, spellIds] of Object.entries(fullSpellIdsByClass)) {
+    for (const spellId of new Set(spellIds)) {
+      if (!classIdsBySpellId.has(spellId)) classIdsBySpellId.set(spellId, []);
+      classIdsBySpellId.get(spellId).push(classId);
+    }
+  }
+
+  // ── 使用者法術層（自創法術）──
+  // 每一筆：{ spellId, nameZh, level, school（學派 ID）, classes, header, spell }；由 setUserSpells 整份換掉。
+  let userSpellsById = new Map();
+  let userRevision = 0;
+  const USER_SPELL_ID_PATTERN = /^custom-spell-[A-Za-z0-9_.:-]{1,80}$/;
+  const isUserSpell = spellId => typeof spellId === "string" && userSpellsById.has(spellId);
+  const userRecord = spellId => isUserSpell(spellId) ? userSpellsById.get(spellId) : undefined;
+  const includesUser = options => options?.includeUser !== false;
+
+  const DAMAGE_TYPE_LABELS = Object.freeze({
+    acid: "強酸",
+    bludgeoning: "鈍擊",
+    cold: "冷凍",
+    fire: "火焰",
+    force: "力場",
+    lightning: "閃電",
+    necrotic: "黯蝕",
+    piercing: "穿刺",
+    poison: "毒素",
+    psychic: "心靈",
+    radiant: "光耀",
+    slashing: "揮砍",
+    thunder: "雷鳴"
+  });
+
+  function freezeOutcome(outcome) {
+    const frozen = { ...outcome };
+    if (Array.isArray(outcome.damageTypes)) frozen.damageTypes = Object.freeze([...outcome.damageTypes]);
+    if (Array.isArray(outcome.modifierTags)) frozen.modifierTags = Object.freeze([...outcome.modifierTags]);
+    return Object.freeze(frozen);
+  }
+
+  // 跑團施法結果（內容檔的 site.outcomes；只有 SRD 版的法術是 srd.outcomes，只供從魔法物品施放）：骰式、升環骰、傷害類型等。
+  // 施法用的資料（outcomes、getCastMetadata）涵蓋全部法術；角色可用與否仍只看 playable（getSpell 等 API）。
+  const outcomeMetadataBySpellId = Object.freeze(Object.fromEntries(Object.keys(spellRules)
+    .map(spellId => [spellId, Object.freeze((spellRules[spellId].outcomes || []).map(freezeOutcome))])));
+
+  // 有傷害結果的戲法可從跑團施法（另有真擊術以攻擊結果施法）。
+  const TABLETOP_DAMAGE_CANTRIP_IDS = Object.freeze(Object.keys(spellsById).filter(spellId => (
+    spellsById[spellId].level === 0 && outcomeMetadataBySpellId[spellId].some(outcome => outcome.kind === "damage")
+  )));
+
+  function appendExpressionTerm(expression, term, times) {
+    const count = Math.max(0, Number.parseInt(times, 10) || 0);
+    return count ? `${expression}${Array.from({ length: count }, () => `+${term}`).join("")}` : expression;
+  }
+
+  function appendNumericModifier(expression, modifier) {
+    const value = Number(modifier) || 0;
+    if (!value) return expression;
+    return `${expression}${value < 0 ? "" : "+"}${value}`;
+  }
+
+  // 骰式的最大值（例如「2d8+3+2d8」→ 35）；只接受骰子、數字與加減，其他寫法回傳 null。
+  function getExpressionMaximum(expression) {
+    const text = String(expression || "").replace(/\s+/g, "");
+    if (!/^[+-]?(\d*d\d+|\d+)([+-](\d*d\d+|\d+))*$/.test(text)) return null;
+    return (text.match(/[+-]?(\d*d\d+|\d+)/g) || []).reduce((sum, term) => {
+      const sign = term.startsWith("-") ? -1 : 1;
+      const body = term.replace(/^[+-]/, "");
+      const [count, sides] = body.includes("d") ? body.split("d") : [body, "1"];
+      return sum + sign * (Number(count || 1) * Number(sides));
+    }, 0);
+  }
+
+  // 戲法升級：角色 5、11、17 級起改用的骰式（cantripAt5／11／17）或次數（repeatAt5／11／17），取已達到的最高一級。
+  const CANTRIP_UPGRADE_LEVELS = Object.freeze([17, 11, 5]);
+  function getCantripTierValue(outcome, prefix, characterLevel) {
+    const tier = CANTRIP_UPGRADE_LEVELS.find(level => characterLevel >= level && outcome?.[`${prefix}${level}`]);
+    return tier ? outcome[`${prefix}${tier}`] : null;
+  }
+
+  function resolveCastOutcomes(spellId, options = {}) {
+    const spell = typeof spellId === "string" && Object.hasOwn(spellRules, spellId) ? spellRules[spellId] : null;
+    if (!spell) return Object.freeze([]);
+    const effectiveLevel = Math.max(spell.level, Number.parseInt(options.effectiveLevel, 10) || spell.level);
+    const characterLevel = Math.max(1, Number.parseInt(options.characterLevel, 10) || 1);
+    const spellcastingModifier = Number.isSafeInteger(Number(options.spellcastingModifier))
+      ? Number(options.spellcastingModifier)
+      : 0;
+    const modifiers = Array.isArray(options.modifiers) ? options.modifiers : [];
+    const usedOnceModifiers = new Set();
+    const resolved = [];
+
+    (outcomeMetadataBySpellId[spellId] || []).forEach((outcome, outcomeIndex) => {
+      let expression = getCantripTierValue(outcome, "cantripAt", characterLevel) || outcome.formula || "";
+      const slotDifference = Math.max(0, effectiveLevel - spell.level);
+      if (expression && outcome.upcastDice) {
+        expression = appendExpressionTerm(expression, outcome.upcastDice, slotDifference);
+      }
+      if (expression && outcome.abilityModifier === "spellcasting") {
+        expression = appendNumericModifier(expression, spellcastingModifier);
+      }
+      if (expression && outcome.addSlotLevel) {
+        expression = appendNumericModifier(expression, effectiveLevel);
+      }
+      let fixed = Number.isFinite(outcome.fixed) ? Number(outcome.fixed) : null;
+      if (options.maximizeDice && Number.isFinite(outcome.maximizedFixed)) {
+        expression = "";
+        fixed = outcome.maximizedFixed;
+      }
+      if (expression && Number.isFinite(outcome.upcastFixed)) {
+        expression = appendNumericModifier(expression, slotDifference * Number(outcome.upcastFixed));
+      }
+      if (fixed !== null && Number.isFinite(outcome.upcastFixed)) {
+        fixed += slotDifference * Number(outcome.upcastFixed);
+      }
+      // 至高治療（maximizeHealingDice）：恢復生命值的治療骰一律取最大值，改成固定值（加值照加）。
+      const maximizedHealing = Boolean(options.maximizeHealingDice && expression && outcome.kind === "healing"
+        && outcome.modifierTags?.includes("restores-hit-points") && getExpressionMaximum(expression) !== null);
+      if (maximizedHealing) {
+        fixed = getExpressionMaximum(expression);
+        expression = "";
+      }
+      const damageType = outcome.damageTypes?.includes(options.damageType)
+        ? options.damageType
+        : outcome.damageType || outcome.damageTypes?.[0] || "";
+      let repeat = Math.max(1, Number.parseInt(outcome.repeat, 10) || 1);
+      repeat = Math.max(repeat, getCantripTierValue(outcome, "repeatAt", characterLevel) || 0);
+      if (outcome.repeatPerSlot) repeat += slotDifference * outcome.repeatPerSlot;
+
+      for (let repeatIndex = 0; repeatIndex < repeat; repeatIndex += 1) {
+        let rollExpression = outcome.kind === "attack"
+          ? appendNumericModifier("1d20", spellcastingModifier + (Number(options.proficiencyBonus) || 0))
+          : expression;
+        let rollFixed = fixed;
+        const modifierLabels = [];
+        modifiers.forEach((modifier, modifierIndex) => {
+          const value = Number(modifier?.value) || 0;
+          if (!value || outcome.kind !== (modifier.kind || "damage")) return;
+          if (modifier.requiredTag && !outcome.modifierTags?.includes(modifier.requiredTag)) return;
+          if (modifier.damageType && modifier.damageType !== damageType) return;
+          const modifierKey = String(modifier.id || modifierIndex);
+          if (modifier.frequency === "once" && usedOnceModifiers.has(modifierKey)) return;
+          if (rollExpression) rollExpression = appendNumericModifier(rollExpression, value);
+          else if (rollFixed !== null) rollFixed += value;
+          else return;
+          modifierLabels.push(String(modifier.label || "加值"));
+          if (modifier.frequency === "once") usedOnceModifiers.add(modifierKey);
+        });
+        resolved.push(Object.freeze({
+          spellId,
+          outcomeIndex,
+          repeatIndex,
+          repeat,
+          repeatLabel: outcome.repeatLabel || "",
+          kind: outcome.kind,
+          attack: outcome.attack || "",
+          expression: rollExpression,
+          fixed: rollFixed,
+          damageType,
+          damageTypeLabel: DAMAGE_TYPE_LABELS[damageType] || "",
+          autoOnCast: Boolean(outcome.autoOnCast),
+          maximizedHealing,
+          context: outcome.context || "",
+          modifierLabels: Object.freeze(modifierLabels)
+        }));
+      }
+    });
+    return Object.freeze(resolved);
+  }
+
+  // tabletopCast：角色可以從跑團法術頁施放（只有角色可用的法術）；只有 SRD 版的法術只能從魔法物品施放。
+  const castMetadataBySpellId = Object.freeze(Object.fromEntries(
+    Object.entries(spellRules).map(([spellId, rules]) => [spellId, Object.freeze({
+      spellId,
+      baseLevel: rules.level,
+      tabletopCast: Boolean(rules.playable) && (rules.level > 0 || outcomeMetadataBySpellId[spellId].length > 0),
+      ritual: Boolean(rules.ritual),
+      ritualExtraTime: rules.ritual ? "額外 10 分鐘" : "",
+      hasUpcastEffect: Boolean(rules.upcast),
+      outcomes: outcomeMetadataBySpellId[spellId]
+    })])
+  ));
+
+  function getCastMetadata(spellId) {
+    return typeof spellId === "string" && Object.hasOwn(castMetadataBySpellId, spellId) ? castMetadataBySpellId[spellId] : undefined;
+  }
+
+  function canCastFromTabletop(spellId) {
+    return Boolean(getCastMetadata(spellId)?.tabletopCast);
+  }
+
+  function isRitual(spellOrId) {
+    const spellId = typeof spellOrId === "string" ? spellOrId : spellOrId?.spellId;
+    if (isUserSpell(spellId)) return userRecord(spellId).header.ritual;
+    return Boolean(getCastMetadata(spellId)?.ritual);
+  }
+
+  function hasUpcastEffect(spellOrId) {
+    const spellId = typeof spellOrId === "string" ? spellOrId : spellOrId?.spellId;
+    return Boolean(getCastMetadata(spellId)?.hasUpcastEffect);
+  }
+
+  function getCastDamageTypes(spellId) {
+    const types = (getCastMetadata(spellId)?.outcomes || []).flatMap(outcome => (
+      outcome.damageTypes || (outcome.damageType ? [outcome.damageType] : [])
+    ));
+    return [...new Set(types)];
+  }
+
+  function getSelectableCastDamageTypes(spellId) {
+    const types = (getCastMetadata(spellId)?.outcomes || []).flatMap(outcome => outcome.damageTypes || []);
+    return [...new Set(types)];
+  }
+
+  function hasCastOutcomeTag(spellId, tag) {
+    if (typeof tag !== "string" || !tag) return false;
+    return (getCastMetadata(spellId)?.outcomes || [])
+      .some(outcome => outcome.modifierTags?.includes(tag));
+  }
+
+  const exactNameToSpellId = new Map();
+  function addExactNameAlias(name, spellId) {
+    const existing = exactNameToSpellId.get(name);
+    if (existing !== undefined && existing !== spellId) {
+      throw new Error(`Spell name alias collision: ${name}`);
+    }
+    exactNameToSpellId.set(name, spellId);
+  }
+  for (const spell of Object.values(spellsById)) {
+    addExactNameAlias(spell.nameZh, spell.spellId);
+    addExactNameAlias(spell.nameEn, spell.spellId);
+    addExactNameAlias(spell.name, spell.spellId);
+    // 改名前的中文名：舊存檔記的是「舊名 英文名」或舊名，仍要轉回同一個 ID。
+    for (const former of spellRules[spell.spellId].formerNames || []) {
+      addExactNameAlias(former, spell.spellId);
+      addExactNameAlias(`${former} ${spell.nameEn}`, spell.spellId);
+    }
+  }
+
+  function normalizeLevel(level) {
+    if (level === "cantrip" || level === "cantrips") return 0;
+    if (typeof level === "number" && Number.isInteger(level) && level >= 0) return level;
+    if (typeof level === "string" && /^(?:0|[1-9]\d*)$/.test(level)) return Number(level);
+    return undefined;
+  }
+
+  function getSpell(spellId) {
+    if (typeof spellId !== "string") return undefined;
+    return Object.hasOwn(spellsById, spellId) ? spellsById[spellId] : userRecord(spellId)?.spell;
+  }
+
+  // 全部法術依環階、再依 spellId 排序（與職業法表相同規則）。
+  const allSpells = Object.freeze(Object.values(spellsById));
+
+  // 內建法術接上自創法術：自創法術排在同一環的內建法術之後（同一環內照內容庫順序）。
+  function withUserSpells(builtIn, userSpells) {
+    if (!userSpells.length) return [...builtIn];
+    const result = [];
+    let cursor = 0;
+    const sortedUser = [...userSpells].sort((a, b) => a.level - b.level);
+    builtIn.forEach(spell => {
+      while (cursor < sortedUser.length && sortedUser[cursor].level < spell.level) result.push(sortedUser[cursor++]);
+      result.push(spell);
+    });
+    return result.concat(sortedUser.slice(cursor));
+  }
+
+  function getAllSpells(options) {
+    return includesUser(options) ? withUserSpells(allSpells, [...userSpellsById.values()].map(record => record.spell)) : [...allSpells];
+  }
+
+  // 角色可用法術的最高環階（有網站版的法術裡最高的那一環）。法術書、準備法術與手動管理的環階範圍都讀這個數字，
+  // 之後補上更高環階的網站版時不用改程式。
+  const maxPlayableLevel = allSpells.reduce((highest, spell) => Math.max(highest, spell.level), 0);
+  function getMaxLevel() {
+    return maxPlayableLevel;
+  }
+
+  // 學派 ID（內容檔的 school，例如 evocation）；塑能師「強效塑能」等依學派判斷的規則讀這個，不讀顯示文字。
+  function getSchool(spellOrId) {
+    const spellId = spellIdOf(spellOrId);
+    if (typeof spellId !== "string") return "";
+    return Object.hasOwn(spellRules, spellId) ? spellRules[spellId].school : userRecord(spellId)?.school || "";
+  }
+
+  // 目標要對抗施法者法術豁免 DC 的豁免屬性（內容檔的 save，例如 ["wis"]）；沒有或自創法術是空陣列。
+  function getSaveAbilities(spellOrId) {
+    const spellId = spellIdOf(spellOrId);
+    return typeof spellId === "string" && Object.hasOwn(spellRules, spellId) ? [...(spellRules[spellId].save || [])] : [];
+  }
+
+  // 內建法術用不用得到施法屬性的數字：要豁免（save）、法術攻擊（outcomes 的 attack: spell，或以施法屬性進行的武器攻擊）、
+  // 或加施法調整值（abilityModifier: spellcasting，例如治療傷口），或內容檔標了 usesSpellcasting。自創法術由 user-content.js 看敘述的名稱另外判斷。
+  function usesCastingNumbers(spellOrId) {
+    const spellId = spellIdOf(spellOrId);
+    if (typeof spellId !== "string" || !Object.hasOwn(spellRules, spellId)) return false;
+    // usesSpellcasting：對抗你 DC 的屬性檢定、召喚物用你的攻擊或 DC、用你的施法調整值（內容檔標記）。
+    return getSaveAbilities(spellId).length > 0 || spellRules[spellId].usesSpellcasting === true || (spellRules[spellId].outcomes || []).some(outcome =>
+      outcome.attack === "spell" || outcome.attack === "weapon-spellcasting" || outcome.abilityModifier === "spellcasting");
+  }
+
+  function getSpellIds(classId, level, options) {
+    const normalizedLevel = normalizeLevel(level);
+    if (normalizedLevel === undefined) return [];
+    const classSpellIds = Object.hasOwn(fullSpellIdsByClass, classId) ? fullSpellIdsByClass[classId] : [];
+    const ids = classSpellIds.filter(spellId => spellsById[spellId].level === normalizedLevel);
+    if (!includesUser(options)) return ids;
+    const homebrew = globalThis.getClassRules?.(classId);
+    const casting = homebrew?.source === "user" ? homebrew.spellcastingRules : null;
+    if (!classSpellIds.length && !casting) return ids;
+    if (casting) {
+      const list = casting.list;
+      if (Object.hasOwn(fullSpellIdsByClass, list)) ids.push(...getSpellIds(list, level));
+      ids.push(...(casting.spells || []).filter(spellId => getSpell(spellId)?.level === normalizedLevel));
+    }
+    ids.push(...[...userSpellsById.values()]
+      .filter(record => record.level === normalizedLevel && record.classes.includes(classId)).map(record => record.spellId));
+    const ordered = [...new Set(ids)];
+    return casting ? [...ordered.filter(id => !isUserSpell(id)), ...ordered.filter(isUserSpell)] : ordered;
+  }
+
+  function getSpells(classId, level, options) {
+    return getSpellIds(classId, level, options).map(spellId => getSpell(spellId));
+  }
+
+  function getClassIds(spellId) {
+    if (!getSpell(spellId)) return [];
+    const standard = isUserSpell(spellId) ? userRecord(spellId).classes : classIdsBySpellId.get(spellId) || [];
+    const classes = new Set(standard);
+    for (const { id, spellcastingRules: casting } of globalThis.getCharacterClassCatalog?.({ source: "user" }) || []) {
+      if (casting && (standard.includes(casting.list) || casting.spells?.includes(spellId))) classes.add(id);
+    }
+    return [...classes];
+  }
+
+  function getDisplayName(spellId) {
+    const spell = getSpell(spellId);
+    if (!spell) return undefined;
+    // 自創法術沒有英文名，只寫名稱（選單由 spellOptionsHtml 收進最後一組「自創法術」；分享頁名稱後加「(自創)」，規劃 21.24）。
+    if (spell.source !== "user") return `${spell.nameZh} ${spell.nameEn}`;
+    return globalThis.formatUserContentName?.(spell.nameZh) || spell.nameZh;
+  }
+
+  // 找不到的法術在畫面上的名稱：自創法術（custom-spell-…，作品被刪除或不在內容庫）與其他未知編號分開說。
+  function getMissingSpellLabel(spellId) {
+    return USER_SPELL_ID_PATTERN.test(String(spellId || "")) ? "找不到的自創法術" : `未知法術（${spellId}）`;
+  }
+
+  function resolveSpellId(exactName) {
+    return typeof exactName === "string" ? exactNameToSpellId.get(exactName) : undefined;
+  }
+
+  const spellIdOf = spellOrId => typeof spellOrId === "string" ? spellOrId : spellOrId?.spellId;
+
+  // 標頭各項的顯示字串與規則旗標（學派、施法時間、射程、成分、材料、持續時間、專注、儀式），
+  // PDF、跑團與法術書讀取，不解析 desc。自創法術提供同形狀的 header（tabletop-custom-spells.js）。
+  const headersBySpellId = Object.freeze(Object.fromEntries(Object.keys(spellsById).map(spellId => {
+    const rules = spellRules[spellId];
+    return [spellId, Object.freeze({
+      ...spellText[spellId].header,
+      castingTimes: Object.freeze(rules.castingTime.map(time => typeof time === "string" ? time : Object.freeze({ ...time }))),
+      concentration: Boolean(rules.concentration),
+      ritual: Boolean(rules.ritual),
+      hasMaterial: rules.components.includes("M")
+    })];
+  })));
+
+  function getSpellHeader(spellOrId) {
+    const spellId = spellIdOf(spellOrId);
+    if (typeof spellId !== "string") return undefined;
+    return Object.hasOwn(headersBySpellId, spellId) ? headersBySpellId[spellId] : userRecord(spellId)?.header;
+  }
+
+  // 施法時間（"action"、"bonus-action"、"reaction"、{ minutes }、{ hours }），可有多個。
+  function getCastingTimes(spellOrId) {
+    return [...(getSpellHeader(spellOrId)?.castingTimes || [])];
+  }
+
+  // 跑團版說明（內容檔的 site.tabletop，含標頭）；沒寫時用網站版說明。
+  function getTabletopText(spellOrId) {
+    const spellId = spellIdOf(spellOrId);
+    if (isUserSpell(spellId)) return userRecord(spellId).spell.desc;
+    if (!getSpell(spellId)) return undefined;
+    return spellText[spellId].tabletop || spellsById[spellId].desc;
+  }
+
+  // 德魯伊荒野夥伴施放時的跑團說明（內容檔的 site.wildCompanion，含標頭）；沒有這個版本時回傳 undefined。
+  function getWildCompanionText(spellOrId) {
+    return spellText[spellIdOf(spellOrId)]?.wildCompanion;
+  }
+
+  // 查閱用：全部法術（含只供查閱、沒有網站版的 SRD 法術）的名稱、環階與職業，依環階、spellId 排序。
+  // classIds 是網站法表與 SRD 職業清單（srdClasses）的聯集，只用於查閱分類；角色可準備的職業法表一律用 getClassIds 等 API。
+  // playable 為角色可用的法術；只供查閱的法術不在 getSpell 等其他 API，任何情況下都不能準備或加入角色。
+  const referenceSpellsById = Object.freeze(Object.fromEntries(Object.entries(spellRules).map(([spellId, rules]) => [spellId, Object.freeze({
+    spellId,
+    nameZh: rules.name,
+    nameEn: rules.nameEn,
+    level: rules.level,
+    playable: Boolean(rules.playable),
+    classIds: Object.freeze(CLASS_IDS.filter(classId => rules.classes.includes(classId) || rules.srdClasses?.includes(classId)))
+  })])));
+  const allReferenceSpells = Object.freeze(Object.values(referenceSpellsById));
+
+  function getReferenceSpell(spellOrId) {
+    const spellId = spellIdOf(spellOrId);
+    return typeof spellId === "string" && Object.hasOwn(referenceSpellsById, spellId) ? referenceSpellsById[spellId] : undefined;
+  }
+
+  function getAllReferenceSpells() {
+    return [...allReferenceSpells];
+  }
+
+  // SRD 版（法術詳情的「SRD 版」，SRD 5.2.1 繁中直譯）：spell-srd.generated.js 在第一次需要時才載入，離線版已內嵌。
+  function hasSrdText(spellOrId) {
+    const spellId = spellIdOf(spellOrId);
+    return typeof spellId === "string" && Object.hasOwn(spellRules, spellId) && spellRules[spellId].source === "srd";
+  }
+
+  let srdTextPromise = null;
+  function loadSrdTextData() {
+    if (globalThis.spellSrdText) return Promise.resolve(globalThis.spellSrdText);
+    srdTextPromise ||= new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = typeof spellSrdFile === "string" ? spellSrdFile : "spell-srd.generated.js";
+      script.onload = () => globalThis.spellSrdText ? resolve(globalThis.spellSrdText) : reject(new Error("SRD 版資料格式不符"));
+      script.onerror = () => {
+        script.remove();
+        reject(new Error("SRD 版資料載入失敗"));
+      };
+      document.head.appendChild(script);
+    }).catch(error => {
+      srdTextPromise = null;
+      throw error;
+    });
+    return srdTextPromise;
+  }
+
+  // 回傳 { header, html }（建置產生的 HTML）；沒有 SRD 版時為 null，載入失敗時 reject（之後可再試）。
+  async function loadSrdText(spellOrId) {
+    const spellId = spellIdOf(spellOrId);
+    if (!hasSrdText(spellId)) return null;
+    const data = await loadSrdTextData();
+    return Object.hasOwn(data, spellId) ? data[spellId] : null;
+  }
+
+  // 從魔法物品施放的法術（含只有 SRD 版、角色不能學的法術）：名稱、環階、施法時間、專注、儀式、成分；
+  // playable 為角色可用的法術（才有網站版說明）。只給物品施法使用，不會讓法術出現在職業法表、準備法術或搜尋的可用法術。
+  const itemSpellsById = Object.freeze(Object.fromEntries(Object.entries(spellRules).map(([spellId, rules]) => [spellId, Object.freeze({
+    spellId,
+    nameZh: rules.name,
+    nameEn: rules.nameEn,
+    get name() { return `${this.nameZh} ${this.nameEn}`; },
+    level: rules.level,
+    playable: Boolean(rules.playable),
+    castingTimes: Object.freeze(rules.castingTime.map(time => typeof time === "string" ? time : Object.freeze({ ...time }))),
+    concentration: Boolean(rules.concentration),
+    ritual: Boolean(rules.ritual),
+    hasMaterial: rules.components.includes("M")
+  })])));
+
+  function getItemSpell(spellId) {
+    return typeof spellId === "string" && Object.hasOwn(itemSpellsById, spellId) ? itemSpellsById[spellId] : undefined;
+  }
+
+  // 專注：目錄內的法術讀規則欄位；目錄外的法術物件（自創法術、只有 SRD 版的物品法術）讀其 concentration。
+  function isConcentration(spellOrId) {
+    const header = getSpellHeader(spellOrId);
+    if (header) return header.concentration;
+    return typeof spellOrId === "object" && spellOrId !== null && spellOrId.concentration === true;
+  }
+
+  /**
+   * 換上整份使用者法術（自創法術）：每一筆 { spellId, nameZh, level, school（學派 ID）, classes, header, desc }，
+   * 由 user-content.js 從內容庫轉成（header 和 getSpellHeader 同形狀）。編號不是 custom-spell-、和內建法術撞編號、
+   * 環階超過 getMaxLevel() 的略過。每次換上 revision 加 1，依法術清單做快取的地方比對 getUserSpellRevision()。
+   */
+  function setUserSpells(list) {
+    const next = new Map();
+    (Array.isArray(list) ? list : []).forEach(item => {
+      const spellId = item?.spellId;
+      if (!USER_SPELL_ID_PATTERN.test(String(spellId || "")) || Object.hasOwn(spellRules, spellId) || next.has(spellId)) return;
+      const level = Number(item.level);
+      if (!Number.isInteger(level) || level < 0 || level > maxPlayableLevel || typeof item.nameZh !== "string" || !item.nameZh) return;
+      const entries = Array.isArray(item.classes) ? item.classes : [];
+      const classes = Object.freeze([...CLASS_IDS.filter(id => entries.includes(id)),
+        ...new Set(entries.filter(id => globalThis.UserContent?.isUserClassId?.(id)))]);
+      const spell = Object.freeze({ spellId, nameZh: item.nameZh, nameEn: "", name: item.nameZh, desc: String(item.desc || ""), level, source: "user" });
+      const header = Object.freeze({ ...(item.header || {}),
+        castingTimes: Object.freeze((item.header?.castingTimes || []).filter(time => typeof time === "string")),
+        concentration: item.header?.concentration === true, ritual: item.header?.ritual === true, hasMaterial: item.header?.hasMaterial === true });
+      next.set(spellId, Object.freeze({ spellId, nameZh: item.nameZh, level, school: String(item.school || ""), classes, header, spell }));
+    });
+    userSpellsById = next;
+    userRevision += 1;
+  }
+
+  const compatSpellList = {};
+  for (const [classId, spellIds] of Object.entries(fullSpellIdsByClass)) {
+    const levels = {};
+    for (const spellId of spellIds) {
+      const spell = spellsById[spellId];
+      const levelKey = spell.level === 0 ? "cantrips" : String(spell.level);
+      (levels[levelKey] ??= []).push(spell);
+    }
+    for (const spells of Object.values(levels)) Object.freeze(spells);
+    compatSpellList[classId] = Object.freeze(levels);
+  }
+  Object.freeze(compatSpellList);
+
+  return Object.freeze({
+    schemaVersion: 3,
+    getSpell,
+    getAllSpells,
+    setUserSpells,
+    isUserSpell,
+    getUserSpellRevision: () => userRevision,
+    getMissingSpellLabel,
+    getMaxLevel,
+    getSchool,
+    getSaveAbilities,
+    usesCastingNumbers,
+    getSpellIds,
+    getSpells,
+    getClassIds,
+    getDisplayName,
+    resolveSpellId,
+    getSpellHeader,
+    getCastingTimes,
+    getTabletopText,
+    getWildCompanionText,
+    getReferenceSpell,
+    getAllReferenceSpells,
+    getItemSpell,
+    hasSrdText,
+    loadSrdText,
+    isConcentration,
+    getCastMetadata,
+    canCastFromTabletop,
+    isRitual,
+    hasUpcastEffect,
+    getCastDamageTypes,
+    getSelectableCastDamageTypes,
+    hasCastOutcomeTag,
+    resolveCastOutcomes,
+    damageTypeLabels: DAMAGE_TYPE_LABELS,
+    // 有法術表的職業 ID（角色卡自訂內容的「職業法術」選擇用）。
+    spellClassIds: CLASS_IDS,
+    tabletopDamageCantripIds: TABLETOP_DAMAGE_CANTRIP_IDS,
+    compatSpellList
+  });
+})();
+
+const spellList = SpellCatalog.compatSpellList;

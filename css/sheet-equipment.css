@@ -1,0 +1,5236 @@
+/* ===== Actions / Conditions / Equipment ===== */
+.condition-display-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.condition-display-card {
+  padding: 12px;
+}
+
+:where(html:not([data-ui-theme="warm"])) .condition-display-card {
+  border: 1px solid rgba(151, 168, 201, 0.26);
+  border-radius: 12px;
+}
+
+:where(html[data-ui-theme="warm"]) .condition-display-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.condition-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+
+.condition-title-row span {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.condition-display-card ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* 狀態／危害共用參考介面，沿用四種主題的現有色彩 token。 */
+.condition-reference-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.condition-reference-tab {
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.4rem;
+  border: 0;
+  border-right: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+  font-weight: 750;
+}
+
+.condition-reference-tab:last-child {
+  border-right: 0;
+}
+
+.condition-reference-tab[aria-selected="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 -3px 0 var(--accent);
+  color: var(--accent);
+}
+
+.condition-reference-tab:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+/* Keep legacy skill/beast popups (9999) and spell details (10030) above abilities. */
+:root { --z-character-features: 9998; }
+.app-dialog[data-variant="character-features"],
+.app-dialog[data-variant="class-feature-choices"] {
+  z-index: var(--z-character-features);
+}
+
+/* The later ability dialog paints above its inert spell manager at the same layer. */
+.app-dialog[data-variant="spellbook"][inert]:has(~ #character-features-modal) {
+  z-index: var(--z-character-features);
+}
+
+.feat-choice-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.feat-choice-control > select {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.feat-choice-view {
+  width: auto;
+  min-height: 44px;
+  padding-inline: 0.7rem;
+  white-space: nowrap;
+}
+
+.feat-choice-view:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.app-dialog[data-variant="class-feature-choices"] .app-dialog__surface {
+  width: min(100%, 38rem);
+}
+
+#class-feature-choices-modal :is(#classFeatures, .class-features-extra) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#class-feature-choices-modal :is(#classFeatures, .class-features-extra) .class-feature-content {
+  width: 100%;
+  margin: 0;
+}
+
+#class-feature-choices-modal :is(#classFeatures, .class-features-extra) .class-feature-section {
+  margin-bottom: 0.85rem;
+  padding: 0.85rem;
+  border: 0;
+  background: var(--surface-muted);
+}
+
+#class-feature-choices-modal .class-feature-section[hidden] {
+  display: none !important;
+}
+
+#class-feature-choices-modal :is(#classFeatures, .class-features-extra) .class-feature-section:last-child {
+  margin-bottom: 0;
+}
+
+#class-feature-choices-modal .app-dialog__actions {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.class-feature-choices-preference {
+  display: flex;
+  flex: 1 1 12rem;
+  align-items: center;
+  gap: 0.5rem;
+  width: auto;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  color: var(--text-body);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.class-feature-choices-preference > input {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.class-feature-additional-choices {
+  display: grid;
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
+  gap: 0.65rem;
+}
+
+.class-feature-linked-field,
+.class-feature-mission-cantrip {
+  min-width: 0;
+  margin-top: 0.65rem;
+}
+
+.class-feature-linked-field > label,
+.class-feature-mission-cantrip > label {
+  display: block;
+  margin-bottom: 0.3rem;
+}
+
+.class-feature-mission-cantrip[hidden] {
+  display: none;
+}
+
+/* 職業頁的武器精通選單（內容檔 picks）：版面同使命戲法選單，但手動管理法術時照常顯示。 */
+/* 武器精通選單依寬度排成多欄，窄螢幕固定兩欄；收窄內距讓武器名稱保留最多空間。 */
+.class-pick-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr));
+  column-gap: 0.75rem;
+}
+
+.class-pick-slot {
+  min-width: 0;
+  margin-top: 0.65rem;
+}
+
+.class-pick-slot .feat-choice-control {
+  gap: 0.35rem;
+}
+
+.class-pick-slot select {
+  padding-inline: 0.6rem;
+}
+
+.class-pick-slot .feat-choice-view {
+  padding-inline: 0.5rem;
+}
+
+/* 窄螢幕：「查看」移到標籤右側，選單佔滿整欄。 */
+@media (max-width: 539.98px) {
+  .class-pick-slots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 0.5rem;
+  }
+
+  .class-pick-slot:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "label view" "select select";
+    align-items: end;
+    column-gap: 0.35rem;
+  }
+
+  .class-pick-slot .feat-choice-control {
+    display: contents;
+  }
+
+  .class-pick-slot > label {
+    grid-area: label;
+  }
+
+  .class-pick-slot select {
+    grid-area: select;
+  }
+
+  .class-pick-slot .feat-choice-view {
+    grid-area: view;
+    min-height: 2rem;
+    margin-bottom: 0.3rem;
+    padding: 0 0.5rem;
+  }
+}
+
+.class-pick-slot > label {
+  display: block;
+  margin-bottom: 0.3rem;
+}
+
+.class-pick-slot[hidden] {
+  display: none;
+}
+
+#class-feature-choices-modal :is(#metamagic-options-section, #eldritch-invocations-section) {
+  margin: 0.85rem 0 0;
+  min-width: 0;
+}
+
+.app-dialog[data-variant="character-features"] .app-dialog__surface {
+  width: min(100%, 52rem);
+}
+
+.app-dialog[data-variant="character-features"] .app-dialog__header {
+  align-items: start;
+  gap: 0.6rem;
+  padding: 0.8rem;
+}
+
+.character-features,
+.character-feature-panel {
+  min-width: 0;
+}
+
+.character-features-tabs {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  background: var(--surface-strong);
+}
+
+.character-features-tabs > button {
+  flex: 1 0 auto;
+  width: auto;
+  min-width: max-content;
+  padding-inline: 0.8rem;
+  white-space: nowrap;
+}
+
+.character-features-tabs > button[hidden],
+.character-feature-panel[hidden],
+.character-features-picker[hidden],
+.character-features-picker__group[hidden] {
+  display: none !important;
+}
+
+/* 標題列：頁籤與關閉鈕同列，快速選擇列在下一列延伸到關閉鈕下方。 */
+.app-dialog[data-variant="character-features"] .app-dialog__header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 0.45rem;
+}
+
+.app-dialog[data-variant="character-features"] .character-features-nav {
+  display: contents;
+}
+
+.app-dialog[data-variant="character-features"] .character-features-tabs {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.app-dialog[data-variant="character-features"] .app-dialog__close {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.character-features-picker {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.character-features-picker__group {
+  --picker-columns: 12;
+  display: grid;
+  grid-template-columns: repeat(var(--picker-columns), minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+/* 背景：內建 8 個一列（含擴充），自創背景在第二列（__user-row）。 */
+.character-features-picker__group--background { --picker-columns: 8; }
+.character-features-picker__group--race { --picker-columns: 9; }
+/* 「特性」頁籤的等級跳轉列：五格只有文字，高度和背景列相同；目前所在區段用 aria-current，外觀同選中的選項。
+   「子職」格是篩選開關（aria-pressed），開著時面板帶 data-subclass-filter，只留子職段落（網站版與 SRD 版都適用）。 */
+.character-features-picker__group--level { --picker-columns: 5; }
+#class-abilities-panel[data-subclass-filter] section[data-feature-level]:not([data-subclass]) { display: none; }
+
+/* 「特性」頁籤的職業頁籤列（兼職 C3-a）：外觀同等級列的格子，在等級列上面；每格「職業名 等級」一行。
+   data-label-fit 是整列的寫法（full／medium／narrow，JS 量寬度），scroll 時只有這一列左右滑。 */
+.character-features-picker__group--class-tabs:not([hidden]) + .character-features-picker__group--level { margin-top: 0.45rem; }
+.character-features-picker .character-features-picker__option.character-features-class-tab {
+  flex-direction: row;
+  gap: 0.3em;
+  padding-inline: 0.3rem;
+}
+.character-features-class-tab__name { color: inherit; font-weight: 800; }
+.character-features-class-tab__level { color: var(--text-muted); font-weight: 600; }
+.character-features-picker .character-features-picker__option.character-features-class-tab[aria-selected="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 -3px 0 var(--accent);
+  color: var(--accent);
+}
+.character-features-class-tab[aria-selected="true"] .character-features-class-tab__level { color: var(--accent-strong); }
+.character-features-picker__group--class-tabs:not([data-label-fit="medium"]):not([data-label-fit="narrow"]):not([data-label-fit="scroll"]) .character-features-class-tab__name:not(.character-features-class-tab__name--full),
+.character-features-picker__group--class-tabs[data-label-fit="medium"] .character-features-class-tab__name:not(.character-features-class-tab__name--medium),
+.character-features-picker__group--class-tabs:is([data-label-fit="narrow"], [data-label-fit="scroll"]) .character-features-class-tab__name:not(.character-features-class-tab__name--narrow) {
+  display: none;
+}
+.character-features-picker__group--class-tabs[data-label-fit="scroll"] {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(3.5rem, 1fr);
+  overflow-x: auto;
+}
+.character-features-picker .character-features-picker__option[hidden] { display: none; }
+
+.character-features-picker .character-features-picker__option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  width: auto;
+  min-width: 0;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.35rem 0.1rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+  font-weight: 750;
+  line-height: 1.2;
+  white-space: nowrap;
+  transform: none;
+  translate: none;
+}
+
+.character-features-picker .character-features-picker__option + .character-features-picker__option {
+  border-left: 1px solid var(--border);
+}
+
+.character-features-picker__icon {
+  display: block;
+  flex: none;
+  width: 1.9rem;
+  height: 1.9rem;
+}
+
+@media (hover: hover) {
+  .character-features-picker .character-features-picker__option:not(:disabled):hover {
+    background: var(--accent-soft);
+    color: var(--text-body);
+  }
+}
+
+.character-features-picker .character-features-picker__option[aria-pressed="true"],
+.character-features-picker .character-features-picker__option[aria-current="location"] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 -3px 0 var(--accent);
+  color: var(--accent);
+}
+
+.character-features-picker .character-features-picker__option:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.character-features-picker .character-features-picker__option:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.character-features-picker .character-features-picker__option[aria-pressed="true"]:disabled {
+  opacity: 1;
+}
+
+@media (max-width: 640px) {
+  .character-features-picker__group--class { --picker-columns: 6; }
+
+  .character-features-picker .character-features-picker__group--class .character-features-picker__option:nth-child(7) {
+    border-left: 0;
+  }
+
+  .character-features-picker .character-features-picker__group--class .character-features-picker__option:nth-child(n + 7) {
+    border-top: 1px solid var(--border);
+  }
+
+  .character-features-picker .character-features-picker__option {
+    font-size: var(--fs-sm);
+  }
+
+  .character-features-picker__icon {
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+}
+
+/* 種族快選的第二列：自創種族（21.24 #13），按鈕平均撐滿整列、右邊不留白；每一格都放得下寫全名，放不下（.is-short，
+   class-features-ui.js 照撐開後的寬度量）全部只寫第一個字。沒有自創種族時不畫這一列。 */
+.character-features-picker__user-row {
+  grid-column: 1 / -1;
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  border-top: 1px solid var(--border);
+}
+
+.character-features-picker .character-features-picker__group .character-features-picker__user-row > .character-features-picker__option {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  padding-inline: 0.45rem;
+  border-top: 0;
+}
+
+.character-features-picker .character-features-picker__group .character-features-picker__user-row > .character-features-picker__option:first-child {
+  border-left: 0;
+}
+
+.character-features-picker__user-row .character-features-picker__label--short,
+.character-features-picker__user-row.is-short .character-features-picker__label--full {
+  display: none;
+}
+
+.character-features-picker__user-row.is-short .character-features-picker__label--short {
+  display: inline;
+}
+
+/* 背景快選的第一列（內建 8 個）：全名 → 縮小字 → 第一個字三段（data-label-fit，class-features-ui.js 照撐開後的寬度量）；
+   全名放不下時才換，按鈕的 title、aria-label 一律是全名。 */
+.character-features-picker .character-features-picker__group--background > .character-features-picker__option {
+  overflow: hidden;
+}
+
+.character-features-picker__group--background > .character-features-picker__option .character-features-picker__label--short,
+.character-features-picker__group--background[data-label-fit="short"] > .character-features-picker__option .character-features-picker__label--full {
+  display: none;
+}
+
+.character-features-picker__group--background[data-label-fit="short"] > .character-features-picker__option .character-features-picker__label--short {
+  display: inline;
+}
+
+.character-features-picker .character-features-picker__group--background[data-label-fit="small"] > .character-features-picker__option {
+  font-size: 0.8rem;
+}
+
+/* 選擇列寬度低於 340px：種族 4＋5 兩列（背景改用第一列的單字退路，不分兩列）。 */
+@container (max-width: 339.98px) {
+  .character-features-picker__group--race { --picker-columns: 20; }
+
+  .character-features-picker .character-features-picker__group--race .character-features-picker__option:nth-child(-n + 4) { grid-column: span 5; }
+  .character-features-picker .character-features-picker__group--race .character-features-picker__option:nth-child(n + 5) { grid-column: span 4; }
+
+  .character-features-picker .character-features-picker__group--race .character-features-picker__option:nth-child(5) {
+    border-left: 0;
+  }
+
+  .character-features-picker .character-features-picker__group--race .character-features-picker__option:nth-child(n + 5) {
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* 不支援 container query 的瀏覽器（iOS 15）：選擇列的寬度是視窗寬減 28px；內容與上面那一段相同，改動時兩段一起改。 */
+@supports not (container-type: inline-size) {
+  @media (max-width: 367.98px) {
+    .character-features-picker__group--race { --picker-columns: 20; }
+
+    .character-features-picker .character-features-picker__group--race .character-features-picker__option:nth-child(-n + 4) { grid-column: span 5; }
+    .character-features-picker .character-features-picker__group--race .character-features-picker__option:nth-child(n + 5) { grid-column: span 4; }
+
+    .character-features-picker .character-features-picker__group--race .character-features-picker__option:nth-child(5) {
+      border-left: 0;
+    }
+
+    .character-features-picker .character-features-picker__group--race .character-features-picker__option:nth-child(n + 5) {
+      border-top: 1px solid var(--border);
+    }
+  }
+}
+
+/* 表格／職業／背景／種族詳情標題：圖示＋中文名稱，英文名（自訂背景為「自訂背景」）以斜體作為副標。 */
+.character-feature-panel > .character-feature-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.6rem;
+  row-gap: 0.1rem;
+  margin: 0 0 1.1rem;
+  padding: 0 0 0.7rem;
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 0 var(--surface-strong), 0 3px 0 -1px var(--accent-soft);
+  color: var(--text);
+  font-size: var(--fs-2xl);
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+}
+
+.character-feature-panel > .character-feature-title[hidden] {
+  display: none;
+}
+
+.character-feature-title__icon {
+  flex: none;
+  width: 2.6rem;
+  height: 2.6rem;
+  color: var(--accent);
+}
+
+.character-feature-title__name {
+  min-width: 0;
+}
+
+.character-feature-title__en {
+  color: var(--accent);
+  font-size: var(--fs-md);
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* 職業頁「網站版｜SRD 版」（class-features-ui.js，只有內容檔有 srd 區塊的職業）：開關在標題列右側、標題下方分隔線之上，
+   外觀沿用法術詳情的文字頁籤（.spell-version__tabs，tabletop.css）；放不下時自成一行，仍靠右。 */
+.character-feature-title > .class-version-switch {
+  margin: 0 0 0 auto;
+  align-self: center;
+}
+
+/* 職業頁標題下的一行（兼職 C3，class-features-ui.js 的 renderClassViewRows）：在標題雙底線上面，算標題的一部分（B10）。
+   左邊「子職：…」（有自創子職的角色職業才是下拉，寬度照選著的名稱，B19／C9），右邊按鈕靠右、對齊「網站版｜SRD 版」，
+   放不下時換到下一行仍靠右。文字、下拉、按鈕都是 36px 高。 */
+.character-feature-panel > .character-feature-title.has-class-view-row {
+  margin-bottom: 0;
+  padding-bottom: 0.5rem;
+  border-bottom: 0;
+  box-shadow: none;
+}
+
+.character-feature-panel > .class-view-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 1.1rem;
+  padding: 0 0 0.7rem;
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 0 var(--surface-strong), 0 3px 0 -1px var(--accent-soft);
+}
+
+.class-view-row__subclass {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.25rem;
+  color: var(--text-body);
+  font-size: var(--fs-base);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.class-view-row__label {
+  flex: none;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.character-feature-panel .class-view-row__select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.25rem;
+  height: 2.25rem;
+  margin: 0;
+  padding: 0 0.3rem 0 0.5rem;
+  font-size: max(var(--ios-control-font-floor), var(--fs-base));
+  font-weight: 800;
+  text-overflow: ellipsis;
+}
+
+.character-feature-panel .class-view-row__button {
+  width: auto;
+  min-height: 2.25rem;
+  margin: 0 0 0 auto;
+  padding: 0 0.75rem;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+/* 「選擇職業」「更換職業」「兼職」用強調色，「查看高等級特性」用一般字色（B11）。 */
+.character-feature-panel .class-view-row__button--accent:not(:disabled) {
+  color: var(--accent-strong);
+}
+
+.class-view-row__note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-align: right;
+}
+
+/* 看的不是起始職業時：起始職業的內容（有控制項）收起來，改顯示只有文字的版本；「補齊職業選項」視窗借走 #classFeatures 時不受影響。 */
+.character-feature-panel[data-class-view-other] > :is(#classCreationInfo, #classFeatures, #classFeaturesHigh),
+.character-feature-panel:not([data-class-view-other]) > .class-view-output,
+.class-view-output:empty,
+.class-feature-high-output[hidden],
+.class-features-extra[hidden] {
+  display: none;
+}
+
+#character-features .class-view-output .class-feature-content > .class-feature-section:first-child,
+#character-features .class-feature-high-output .class-feature-content > .class-feature-section:first-child {
+  padding-top: 0.25rem;
+  border-top: 0;
+}
+
+/* 角色的表格、兼職表格是從職業頁 HTML 搬出來的段落（不在 .class-creation-content 裡）：不保留原始碼的換行與縮排（.output 是 pre-wrap）。 */
+.class-character-table,
+#classViewCreation > section,
+#classViewCreation > .multiclass-add {
+  white-space: normal;
+}
+
+#classViewCreation > section + section,
+.class-character-table > section + section {
+  margin-top: 1.4rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--border);
+}
+
+#classViewCreation > section > h3,
+.class-character-table > section > h3 {
+  margin: 0 0 0.6rem;
+  font-size: var(--fs-lg);
+}
+
+/* 「查看高等級特性」：目前等級以後的段落前面一條虛線分隔線（B5）。 */
+.class-view-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1.2rem 0 0.9rem;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+
+.class-view-divider::before,
+.class-view-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px dashed var(--border-strong);
+}
+
+/* 快選右下角的標記：職業是角色擁有的（B14、B15；起始職業五角星、兼職圓點），背景、種族是角色目前的（圓點）；同強調色（使用者 12-02）。 */
+.character-features-picker .character-features-picker__option {
+  position: relative;
+}
+
+.character-features-picker__owned {
+  position: absolute;
+  right: 0.3rem;
+  bottom: 0.3rem;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* 五角星用 clip-path 從同一塊強調色剪出來（iOS 15 支援），比圓點大一點才看得出星形。 */
+.character-features-picker__owned[data-owned-kind="starting"] {
+  right: 0.25rem;
+  bottom: 0.25rem;
+  width: 11px;
+  height: 11px;
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 61.8% 35.4%, 98% 35.4%, 68.7% 57.3%, 79.4% 91%, 50% 70%, 20.6% 91%, 31.3% 57.3%, 2% 35.4%, 38.2% 35.4%);
+}
+
+/* 起始職業的角色表格（#classCharacterTable，兼職 C3）：網站版預設顯示，原本的 #classCreationInfo 收起來；切回原表格時相反。 */
+.character-feature-panel[data-class-character-table] > #classCreationInfo,
+.character-feature-panel:not([data-class-character-table]) > #classCharacterTable,
+#classCharacterTable:empty {
+  display: none;
+}
+
+/* 背景、種族頁看的不是角色目前的那一個時（兼職 C3 延伸）：角色的那一份（有控制項）收著，顯示只有文字的版本。 */
+.character-feature-panel[data-origin-view-other] > :is(#backgroundFeatures, #raceFeatures),
+.character-feature-panel:not([data-origin-view-other]) > .origin-view-output,
+.origin-view-output:empty {
+  display: none;
+}
+
+/* 角色擁有的職業「職業」頁的「顯示原表格／顯示角色表格」只換網站版：SRD 版時收起。 */
+.character-feature-panel[data-content-version="srd"] [data-class-view-action="creation-table"] {
+  display: none;
+}
+
+.character-features-picker__owned[hidden] {
+  display: none;
+}
+
+/* SRD 版顯示時隱藏網站版的輸出區（只限仍在頁籤內時；補齊職業選項視窗借走 #classFeatures 時照常顯示）。 */
+.character-feature-panel[data-content-version="srd"] > .output:not(.class-srd-output) {
+  display: none;
+}
+
+/* 附錄頁籤（超魔、魔祈）的 SRD 版：只顯示譯文，勾選摘要與選項卡片留在網站版。
+   整個區塊被「補齊職業選項」視窗借走時不套用，標題列與 SRD 區也不跟著顯示。 */
+.character-features > .character-feature-panel[data-content-version="srd"] > :is(.selection-summary, .feature-choice-disclosure) {
+  display: none;
+}
+
+#class-feature-choices-modal :is(#metamagic-options-section, #eldritch-invocations-section) > :is(.character-feature-title, .class-srd-output) {
+  display: none;
+}
+
+.class-srd-output {
+  white-space: normal;
+}
+
+.class-srd-output[hidden] {
+  display: none;
+}
+
+#character-features .class-srd-output .class-srd-content > .class-feature-section:first-child {
+  padding-top: 0.25rem;
+  border-top: 0;
+}
+
+/* 子職段落（例如「野蠻人子職：狂戰士道途」）與職業能力之間用較明顯的分隔。 */
+#character-features .class-srd-output .class-srd-subclass {
+  border-top: 2px solid var(--border-strong);
+}
+
+.class-srd-output .class-srd-heading {
+  margin: 1.2rem 0 0.5rem;
+  font-size: var(--fs-lg);
+}
+
+.class-srd-output .class-srd-subheading {
+  margin: 0.8rem 0 0.35rem;
+  font-size: var(--fs-md);
+}
+
+/* 多列表頭（施法職業的「各環階法術位」）：第二列的法術環階數字置中，不套用第三欄靠左的規則。 */
+.class-srd-output .class-srd-table thead tr + tr th {
+  text-align: center;
+}
+
+.class-srd-output :is(.class-srd-creation, .class-srd-appendix) > p {
+  margin: 0.48rem 0;
+  line-height: 1.62;
+}
+
+.class-srd-output .class-srd-appendix > .class-srd-heading:first-child {
+  margin-top: 0;
+}
+
+/* SRD 版的側欄（原文框起來的補充，例如聖騎士「違背誓言」）：內容檔寫成「> 」開頭的區塊，放在所屬能力內文的最後。 */
+#character-features .class-srd-output .class-srd-sidebar {
+  margin: 0.9rem 0 0.35rem;
+  padding: 0.62rem 0.85rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+#character-features .class-srd-output .class-srd-sidebar__title {
+  margin: 0 0 0.35rem;
+  font-size: var(--fs-md);
+}
+
+#character-features .class-srd-output .class-srd-sidebar > :last-child {
+  margin-bottom: 0;
+}
+
+.character-features > .character-feature-panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#classCreationInfo > section + section {
+  margin-top: 1.4rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--border);
+}
+
+#classCreationInfo > section > h3 {
+  margin: 0 0 0.6rem;
+  font-size: var(--fs-lg);
+}
+
+.character-features-hint {
+  grid-column: 1 / -1;
+  margin: 0.45rem 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+.class-feature-choice-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 44px;
+  margin: 0.35rem 0 0;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--warning-border);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  text-align: left;
+  box-shadow: none;
+}
+
+.class-feature-choice-link > span:last-child { flex: 0 0 auto; }
+.class-feature-choice-link:hover { border-color: var(--warning); }
+
+.manual-feat-guidance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin-top: 0.65rem;
+  color: var(--accent-strong);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.manual-feat-guidance > p,
+.app-dialog__body .manual-feat-guidance > p { margin: 0; color: inherit; }
+.manual-feat-guidance > button {
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0.35rem 0.6rem;
+  font-size: inherit;
+}
+
+/* 專長標題列：標題在左，「專長自行管理」開關靠右（開關外型沿用 .weapon-automation-toggle，文字同小標題）。 */
+.feat-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-bottom: 0.6rem;
+}
+
+#tab-basic .feat-section-heading .section-mini-title,
+#tab-basic .feat-section-heading .feat-management-toggle {
+  margin: 0;
+}
+
+#tab-basic .feat-management-toggle {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.condition-requirements-table {
+  width: 100%;
+  margin-top: 0.85rem;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--fs-sm);
+}
+
+.condition-requirements-table caption {
+  padding-bottom: 0.4rem;
+  color: var(--text);
+  font-weight: 750;
+  text-align: left;
+}
+
+.condition-requirements-english,
+.condition-size-english {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.condition-requirements-table th,
+.condition-requirements-table td {
+  padding: 0.45rem 0.35rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.condition-requirements-table thead th {
+  background: var(--surface-muted);
+  color: var(--text);
+  font-weight: 750;
+}
+
+.condition-requirements-table tbody th {
+  width: 60%;
+  font-weight: 650;
+}
+
+.condition-requirements-table td {
+  overflow-wrap: anywhere;
+}
+
+/* 橫式（英文、中文、需求三列）：只有動作頁的危害說明在 720px 以上使用，縮短頁面；其他地方一直是直式。 */
+.condition-requirements-table--wide {
+  display: none;
+}
+
+.condition-requirements-table--wide tbody th {
+  width: auto;
+}
+
+.condition-requirements-table--wide .condition-requirements-english-row th {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+
+@media (min-width: 720px) {
+  .condition-reference-panel .condition-requirements-table--tall {
+    display: none;
+  }
+
+  .condition-reference-panel .condition-requirements-table--wide {
+    display: table;
+  }
+}
+
+.action-help {
+  margin-bottom: 14px;
+  padding: 0.9rem;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+:where(html:not([data-ui-theme="warm"])) .action-help {
+  border: 1px solid rgba(151, 168, 201, 0.26);
+  border-radius: 16px;
+}
+
+:where(html[data-ui-theme="warm"]) .action-help {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.action-help table {
+  width: 100%;
+  overflow: hidden;
+}
+
+:where(html:not([data-ui-theme="warm"])) .action-help table {
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.68);
+}
+
+:where(html[data-ui-theme="warm"]) .action-help table {
+  border-radius: var(--radius-sm);
+  background: var(--surface-strong);
+}
+
+.action-help th,
+.action-help td {
+  padding: 9px 8px;
+}
+
+:where(html:not([data-ui-theme="warm"])) .action-help th {
+  background: var(--classic-tint-bg);
+}
+
+:where(html[data-ui-theme="warm"]) .action-help th {
+  background: var(--surface-soft);
+}
+
+html[data-theme="dark"] .equipment-catalog-table th,
+html[data-theme="dark"] .class-feature-table th,
+html[data-theme="dark"] .action-help th {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.action-grid-pretty {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 360px) {
+  .action-grid-pretty {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.action-grid-pretty button {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.4rem;
+  font-size: var(--fs-sm);
+}
+
+.action-grid-panel {
+  margin-top: 10px;
+}
+
+.action-attack-block {
+  margin-bottom: 0.95rem;
+}
+
+.action-attack-block > h3 {
+  margin-bottom: 0.8rem;
+}
+
+#tab-actions > .action-rules-disclosure {
+  margin-top: 0.95rem;
+}
+
+.combat-guide-tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.combat-guide-tabs .condition-reference-tab:nth-child(3n) {
+  border-right: 0;
+}
+
+.combat-guide-tabs .condition-reference-tab:nth-child(-n + 3) {
+  border-bottom: 1px solid var(--border);
+}
+
+.combat-topic {
+  color: var(--text-body);
+  font-size: var(--fs-base);
+  line-height: 1.65;
+}
+
+.combat-topic:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.combat-topic > p,
+.combat-topic > ul,
+.combat-guide-table {
+  margin: 0.65rem 0 0;
+}
+
+.combat-topic > ul {
+  padding-inline-start: 1.3rem;
+}
+
+.combat-topic strong {
+  color: var(--text);
+}
+
+.combat-guide-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.combat-guide-table th,
+.combat-guide-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.35rem 0.55rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.combat-guide-table thead {
+  color: var(--text);
+  background: var(--surface-muted);
+}
+
+.combat-guide-table th:first-child {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.combat-diagram {
+  margin: 0.85rem 0;
+  padding: 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+  line-height: 1.45;
+}
+
+.combat-diagram figcaption {
+  margin-top: 0.5rem;
+}
+
+.combat-flow,
+.combat-turn-options,
+.combat-cover {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  text-align: center;
+}
+
+.combat-flow {
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.combat-flow li {
+  position: relative;
+  display: grid;
+  place-content: center;
+  padding: 0.45rem 0.1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-strong);
+  color: var(--text);
+  font-weight: 750;
+}
+
+.combat-flow li span {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.combat-flow svg {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  width: 0.9rem;
+  transform: translateY(-50%);
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.combat-turn-options {
+  position: relative;
+  margin-top: 0.7rem;
+  padding: 0.45rem 0;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.combat-turn-options::before {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  height: 0.7rem;
+  border-left: 1px solid var(--border-strong);
+  content: "";
+}
+
+.combat-turn-options p {
+  margin: 0;
+}
+
+.combat-turn-options span,
+.combat-cover span {
+  display: block;
+  font-size: var(--fs-sm);
+}
+
+.combat-map {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem 0.9rem;
+}
+
+.combat-map > svg {
+  width: min(100%, 15rem);
+  height: auto;
+}
+
+.combat-map figcaption {
+  flex: 1 1 13rem;
+  margin: 0;
+}
+
+.combat-map figcaption > span {
+  display: block;
+  margin-top: 0.2rem;
+}
+
+.combat-map-grid,
+.combat-map-reach,
+.combat-map-route,
+.combat-map-marker {
+  fill: none;
+  stroke: var(--text-muted);
+}
+
+.combat-map-reach {
+  stroke-dasharray: 6 4;
+  stroke-width: 2;
+}
+
+.combat-map-foe {
+  fill: var(--text);
+}
+
+.combat-map-route {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+.combat-map-route:is(circle) {
+  fill: var(--surface-strong);
+}
+
+.combat-map-marker {
+  stroke: var(--text);
+  stroke-width: 3;
+}
+
+.combat-cover {
+  gap: 0.35rem;
+}
+
+.combat-cover svg {
+  display: block;
+  width: min(100%, 6rem);
+  margin: 0 auto 0.25rem;
+}
+
+.combat-cover-target {
+  fill: var(--accent);
+}
+
+.combat-cover-wall {
+  fill: var(--surface-strong);
+  stroke: var(--text-muted);
+}
+
+.combat-cover-hatch {
+  fill: none;
+  stroke: var(--text-muted);
+}
+
+.action-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  overflow: hidden;
+}
+
+.action-mode-tab {
+  position: relative;
+  min-height: 3rem;
+  padding: 0.65rem 0.35rem;
+  border: 0;
+  border-right: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+  font-weight: 850;
+}
+
+.action-mode-tab:last-child {
+  border-right: 0;
+}
+
+.action-mode-tab::after {
+  content: "";
+  position: absolute;
+  right: 22%;
+  bottom: 0;
+  left: 22%;
+  height: 3px;
+  opacity: 0;
+  transform: scaleX(0.45);
+}
+
+:where(html:not([data-ui-theme="warm"])) .action-mode-tab::after {
+  border-radius: 999px 999px 0 0;
+  background: var(--accent);
+  transition: opacity 0.18s ease, transform 0.2s ease;
+}
+
+:where(html[data-ui-theme="warm"]) .action-mode-tab::after {
+  border-radius: var(--radius-sm);
+  background: var(--action-fill);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.action-mode-tab.is-active {
+  background: var(--surface-strong);
+  color: var(--text);
+}
+
+.action-mode-tab.is-active::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.action-mode-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .action-mode-tab:hover,
+  .action-mode-tab.is-active:hover {
+    transform: none;
+    border-color: transparent;
+    background: var(--surface-strong);
+    color: var(--text);
+    box-shadow: none;
+  }
+}
+
+.action-mode-panel {
+  margin-top: 0.8rem;
+}
+
+.action-description {
+  min-height: 5.5rem;
+  margin: 0;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  color: var(--text-body);
+  font-size: var(--fs-md);
+  line-height: 1.7;
+}
+
+:where(html:not([data-ui-theme="warm"])) .action-description {
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+:where(html[data-ui-theme="warm"]) .action-description {
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.action-description-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.action-description-heading strong {
+  color: var(--text);
+  font-size: var(--fs-base);
+}
+
+.action-description-heading span {
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+}
+
+.action-description-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.55rem;
+  min-width: 0;
+}
+
+.action-description-heading .action-description-english {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.action-description-timing {
+  flex-shrink: 0;
+}
+
+.action-description-copy {
+  white-space: pre-line;
+}
+
+.action-description-section {
+  margin-top: 0.7rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+
+.action-description-section .action-description-heading {
+  margin-bottom: 0.2rem;
+}
+
+@media (max-width: 359.98px) {
+  #action-description {
+    padding-inline: 0.55rem;
+  }
+
+  .action-description-section .action-description-heading,
+  .action-description-section .action-description-title {
+    column-gap: 0.35rem;
+  }
+}
+
+.action-mode-panel .condition-display-grid {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 0;
+}
+
+.action-mode-panel .condition-display-card {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+
+.action-mode-panel .condition-title-row {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0 0.55rem;
+  margin-bottom: 0.35rem;
+  color: var(--text);
+  font-size: var(--fs-base);
+}
+
+.action-mode-panel .condition-title-row span {
+  color: var(--accent-strong);
+  font-size: var(--fs-sm);
+}
+
+.action-option-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin-bottom: 0.7rem;
+}
+
+@media (min-width: 360px) {
+  .action-option-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 720px) {
+  .action-option-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.action-option-button {
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.3rem;
+  box-shadow: none;
+  font-size: var(--fs-md);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.action-option-button.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-mode-tab::after {
+    transition: none;
+  }
+}
+
+#tab-actions > .section > button {
+  margin-bottom: 0.75rem;
+}
+
+.weapon-attack-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-bottom: 0.75rem;
+}
+
+.weapon-attack-heading h4 {
+  flex: 1;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.weapon-automation-toggle {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: auto;
+  gap: 0.5rem;
+  margin: 0;
+  cursor: pointer;
+}
+
+.weapon-automation-toggle input {
+  appearance: none;
+  position: relative;
+  flex: 0 0 auto;
+  width: 33px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+:where(html:not([data-ui-theme="warm"])) .weapon-automation-toggle input {
+  border: 1px solid rgba(126, 148, 198, 0.4);
+  border-radius: 999px;
+  background: rgba(151, 168, 201, 0.35);
+}
+
+:where(html[data-ui-theme="warm"]) .weapon-automation-toggle input {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--accent-soft);
+}
+
+.weapon-automation-toggle input::after {
+  content: "";
+  position: absolute;
+  top: 0.5px;
+  left: 0.5px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  transition: transform 160ms ease;
+}
+
+:where(html:not([data-ui-theme="warm"])) .weapon-automation-toggle input::after {
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(18, 33, 68, 0.2);
+}
+
+:where(html[data-ui-theme="warm"]) .weapon-automation-toggle input::after {
+  background: var(--surface-strong);
+  box-shadow: var(--shadow-soft);
+}
+
+.weapon-automation-toggle input:checked { border-color: var(--accent); }
+:where(html:not([data-ui-theme="warm"])) .weapon-automation-toggle input:checked { background: var(--accent); }
+
+:where(html[data-ui-theme="warm"]) .weapon-automation-toggle input:checked { background: var(--action-fill); }
+.weapon-automation-toggle input:checked::after { transform: translateX(17px); }
+:where(html:not([data-ui-theme="warm"])) .weapon-automation-toggle input:focus-visible { outline: 3px solid rgba(31, 100, 255, 0.3); outline-offset: 2px; }
+:where(html[data-ui-theme="warm"]) .weapon-automation-toggle input:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+
+html:where(:not([data-ui-theme="warm"]))[data-theme="dark"] input[type="checkbox"]:focus-visible,
+html:where(:not([data-ui-theme="warm"]))[data-theme="dark"] .weapon-automation-toggle input:focus-visible {
+  outline-color: var(--focus-ring);
+}
+
+.weapon-attack-grid {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.weapon-attack-card,
+.equipment-loadout-summary {
+  min-width: 0;
+  padding: 0.95rem;
+}
+
+:where(html:not([data-ui-theme="warm"])) .weapon-attack-card,
+:where(html:not([data-ui-theme="warm"])) .equipment-loadout-summary {
+  border: 1px solid rgba(151, 168, 201, 0.26);
+  border-radius: 1.25rem;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(241, 246, 255, 0.88) 100%);
+  box-shadow: 0 4px 14px rgba(18, 33, 68, 0.05);
+}
+
+:where(html[data-ui-theme="warm"]) .weapon-attack-card,
+:where(html[data-ui-theme="warm"]) .equipment-loadout-summary {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-soft);
+  box-shadow: none;
+}
+
+.weapon-attack-card h4,
+.equipment-loadout-summary h4,
+.weapon-automation-toggle {
+  margin: 0 0 0.75rem;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.weapon-attack-heading h4,
+.weapon-attack-heading .weapon-automation-toggle {
+  margin: 0;
+}
+
+.weapon-attack-card h4 {
+  position: relative;
+  min-height: 1.35rem;
+}
+
+.weapon-mastery-badge {
+  position: absolute;
+  top: 50%;
+  left: 5.3rem;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0.18rem 0.55rem;
+  transform: translateY(-50%);
+  box-shadow: none;
+  font-size: var(--fs-xs);
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+:where(html:not([data-ui-theme="warm"])) .weapon-mastery-badge {
+  border: 1px solid rgba(255, 128, 42, 0.58);
+  border-radius: 999px;
+  background: rgba(255, 128, 42, 0.12);
+  color: #a44505;
+}
+
+:where(html[data-ui-theme="warm"]) .weapon-mastery-badge {
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+html:where(:not([data-ui-theme="warm"]))[data-theme="dark"] .weapon-mastery-badge {
+  color: #ffb27a;
+}
+
+.weapon-mastery-badge[hidden] {
+  display: none;
+}
+
+.weapon-mastery-badge:hover,
+.weapon-mastery-badge:focus-visible,
+.weapon-mastery-badge:active {
+  transform: translateY(-50%);
+}
+
+.weapon-attack-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3.7rem minmax(0, 1.5fr);
+  gap: 0.55rem;
+}
+
+.weapon-attack-fields label {
+  display: grid;
+  gap: 0.28rem;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.weapon-attack-free-note {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 319.98px) {
+  .weapon-attack-fields {
+    grid-template-columns: 3.7rem minmax(0, 1fr);
+  }
+
+  .weapon-attack-fields > .weapon-attack-name {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 279.98px) {
+  .weapon-attack-fields {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  }
+}
+
+.weapon-attack-fields input {
+  min-height: 3rem;
+  margin: 0;
+  padding: 0.7rem 0.55rem;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  text-align: center;
+}
+
+/* 可以輸入的欄位（備註、停止自動更新後的欄位）在 iOS 墊到 16px；自動更新的欄位唯讀、不會觸發放大，
+   維持小字才放得下武器名稱。500px 以上本來就是 16px（dialogs.css）。 */
+@media (max-width: 499.98px) {
+  .weapon-attack-fields input:not(.is-automated) {
+    font-size: max(var(--ios-control-font-floor), var(--fs-sm));
+  }
+}
+
+:where(html:not([data-ui-theme="warm"])) .weapon-attack-fields input {
+  border: 1px solid rgba(151, 168, 201, 0.34);
+  border-radius: 0.95rem;
+  background: #fff;
+}
+
+:where(html[data-ui-theme="warm"]) .weapon-attack-fields input {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-strong);
+}
+
+:where(html:not([data-ui-theme="warm"])) .weapon-attack-fields input.is-automated {
+  background: linear-gradient(180deg, var(--classic-tint-bg) 0%, var(--classic-tint-bg) 100%);
+}
+
+:where(html[data-ui-theme="warm"]) .weapon-attack-fields input.is-automated {
+  background: var(--surface-soft);
+}
+
+.weapon-attack-fields input.is-calculation-enabled {
+  cursor: pointer;
+}
+
+.weapon-attack-fields .weapon-attack-free-note {
+  color: var(--text);
+  text-align: left;
+}
+
+:where(html:not([data-ui-theme="warm"])) .weapon-attack-fields .weapon-attack-free-note {
+  background: #fff;
+}
+
+:where(html[data-ui-theme="warm"]) .weapon-attack-fields .weapon-attack-free-note {
+  background: var(--surface-strong);
+}
+
+.equipment-loadout-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+@media (min-width: 500px) {
+  .equipment-loadout-controls {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+#tab-equipment .equipment-loadout-field--armor {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 500px) {
+  #tab-equipment .equipment-loadout-field--armor {
+    grid-column: auto;
+  }
+}
+
+.equipment-loadout-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.equipment-loadout-heading h3 {
+  flex: 0 0 auto;
+  font-size: var(--fs-lg);
+  font-weight: 850;
+}
+
+.equipment-loadout-intro {
+  max-width: 34rem;
+  margin: 0;
+  color: var(--text-body);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+
+/* 「同調 N/3」靠標題列最右（外型與「準備法術」同一組規則，在 sheet-spells.css）；物品欄沒有需同調物品時 hidden。 */
+#attunement-open {
+  align-self: center;
+}
+
+#attunement-open[hidden] {
+  display: none;
+}
+
+/* 降級或換職業後同調件數超過上限：按鈕、物品欄摘要與視窗提示用警示色（同調保留，玩家自己結束）。 */
+#attunement-open.is-over-limit {
+  border-color: var(--warning-border);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.inventory-attunement.is-over-limit {
+  color: var(--warning);
+}
+
+.attunement-over {
+  margin: 0 0 0.6rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: var(--fs-sm);
+  font-weight: 750;
+  line-height: 1.5;
+}
+
+.attunement-over[hidden] {
+  display: none;
+}
+
+/* 同調視窗：三格下拉、限定條件與生效條件的提示、數字變化。 */
+.attunement-slots {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.attunement-slot .inventory-field {
+  margin-bottom: 0;
+}
+
+.attunement-slot__select {
+  width: 100%;
+  max-width: 100%;
+}
+
+.attunement-slot__note {
+  margin: 0.3rem 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+
+.attunement-slot {
+  padding-bottom: 0.5rem;
+}
+
+/* 分享模式只列出名稱。 */
+.attunement-slot--readonly {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  font-size: var(--fs-sm);
+}
+
+.attunement-slot__label {
+  color: var(--text-muted);
+}
+
+.attunement-slot__value {
+  font-weight: 750;
+}
+
+.attunement-changes {
+  margin: 0.5rem 0 0;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+  color: var(--accent-strong);
+  font-size: var(--fs-sm);
+  font-weight: 750;
+  line-height: 1.5;
+}
+
+/* 選單對齊底部：標題列多出契約、橡棍術勾選框或換列時，三個選單仍在同一高度。 */
+#tab-equipment .equipment-loadout-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: end;
+  gap: 0.35rem;
+  min-width: 0;
+  margin: 0;
+}
+
+#tab-equipment .equipment-loadout-field label {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+#tab-equipment .equipment-loadout-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0.65rem 0.75rem;
+  font-size: max(var(--ios-control-font-floor), var(--fs-sm));
+}
+
+/* 主手／副手標題列：「☐契約」「☐橡棍」緊接在標題後面，字級與標題相同，欄寬不夠時換到下一列。 */
+.equipment-loadout-field__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+  min-width: 0;
+}
+
+#tab-equipment .equipment-loadout-field__head > label {
+  width: auto;
+}
+
+#tab-equipment .equipment-loadout-field .weapon-hand-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  cursor: pointer;
+}
+
+#tab-equipment .equipment-loadout-field .weapon-hand-toggle[hidden] {
+  display: none;
+}
+
+#tab-equipment .equipment-loadout-field .weapon-hand-toggle input {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+}
+
+.equipment-alternate-main-option {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.55rem;
+  min-height: 2rem;
+  margin-top: 0.05rem;
+  margin-bottom: 0;
+  color: var(--text-body);
+  font-size: var(--fs-sm);
+  font-weight: 750;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+/* 徒手打擊的來源（規劃 20.6）：主手、副手、護甲三格下方一整行，兩手共用；摘要的「徒手攻擊」視窗與跑團的更換武器視窗用同一個樣子。 */
+.unarmed-source-row {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.unarmed-source-row[hidden],
+.unarmed-source-picker[hidden],
+.unarmed-source-missing[hidden] {
+  display: none;
+}
+
+.unarmed-source-picker {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 28rem;
+  margin: 0;
+  font-weight: 800;
+}
+
+.unarmed-source-picker > span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.unarmed-source-picker select {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.unarmed-source-missing {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+.tabletop-weapon-switch__unarmed {
+  margin-top: 0.45rem;
+}
+
+.unarmed-source-dialog {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.unarmed-source-dialog .weapon-damage-type-dialog {
+  margin: 0;
+}
+
+.equipment-mode-options {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1.25rem;
+}
+
+.equipment-main2-shield-select {
+  width: 100%;
+  margin-top: 0.35rem;
+}
+
+.equipment-alternate-main-option input {
+  flex: 0 0 auto;
+}
+
+.equipment-loadout-summary {
+  margin-top: 0.75rem;
+}
+
+.equipment-loadout-summary-content {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.equipment-summary-row {
+  display: grid;
+  grid-template-columns: minmax(4.25rem, auto) minmax(0, 1fr);
+  gap: 0.2rem 0.55rem;
+  align-items: baseline;
+  padding: 0.7rem 0.8rem;
+}
+
+:where(html:not([data-ui-theme="warm"])) .equipment-summary-row {
+  border: 1px solid rgba(129, 153, 194, 0.22);
+  border-radius: 0.95rem;
+  background: linear-gradient(180deg, var(--classic-tint-bg) 0%, var(--classic-tint-bg) 100%);
+}
+
+:where(html[data-ui-theme="warm"]) .equipment-summary-row {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+.equipment-summary-row strong {
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 900;
+}
+
+.equipment-summary-row small {
+  color: var(--text-body);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+:where(html:not([data-ui-theme="warm"])) .equipment-summary-row .equipment-proficiency-warning {
+  color: #c62828;
+}
+
+:where(html[data-ui-theme="warm"]) .equipment-summary-row .equipment-proficiency-warning {
+  color: var(--warning);
+}
+
+html:where(:not([data-ui-theme="warm"]))[data-theme="dark"] .equipment-summary-row .equipment-proficiency-warning {
+  color: #ff9399;
+}
+
+html:where([data-ui-theme="warm"])[data-theme="dark"] .equipment-summary-row .equipment-proficiency-warning {
+  color: var(--warning);
+}
+
+.weapon-rule-link {
+  display: inline;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+  font: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  text-decoration: underline dotted currentColor;
+  text-underline-offset: 0.16em;
+  cursor: pointer;
+}
+
+.weapon-rule-link:hover,
+.weapon-rule-link:focus-visible {
+  background: transparent;
+  color: var(--accent-strong);
+  outline-offset: 2px;
+}
+
+/* 可改傷害類型的武器傷害（契約武器、真力駐拳、橡棍術）：警示色加底線，點了開啟選擇視窗。 */
+.weapon-damage-type-link {
+  display: inline;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--warning);
+  box-shadow: none;
+  font: inherit;
+  line-height: inherit;
+  text-decoration: underline solid currentColor;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
+.weapon-damage-type-link:hover,
+.weapon-damage-type-link:focus-visible {
+  background: transparent;
+  color: var(--warning);
+  text-decoration-thickness: 2px;
+  outline-offset: 2px;
+}
+
+/* 傷害類型下拉：選擇視窗、刃之魔契卡片、真力駐拳段落與跑團說明共用。 */
+.weapon-damage-type-picker,
+.weapon-damage-type-dialog {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  margin: 0.5rem 0 0;
+  font-weight: 750;
+}
+
+.weapon-damage-type-picker[hidden] {
+  display: none;
+}
+
+.weapon-damage-type-picker select,
+.weapon-damage-type-dialog select {
+  width: auto;
+  min-width: 9rem;
+  max-width: 100%;
+}
+
+.equipment-summary-row small:empty {
+  display: none;
+}
+
+.equipment-current-ac {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  position: relative;
+}
+
+:where(html:not([data-ui-theme="warm"])) .equipment-current-ac {
+  border-top: 1px solid rgba(151, 168, 201, 0.26);
+}
+
+:where(html[data-ui-theme="warm"]) .equipment-current-ac {
+  border-top: 1px solid var(--border);
+}
+
+.equipment-current-ac span {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 900;
+}
+
+.equipment-current-ac strong {
+  min-width: 3.5rem;
+  color: var(--accent);
+  font-size: var(--fs-2xl);
+  font-weight: 900;
+  text-align: center;
+}
+
+/* 自動計算時點了開 AC 的計算說明（rule-tips.js）；外觀不變，只換游標並加鍵盤焦點框。 */
+.equipment-current-ac strong[role="button"] {
+  cursor: pointer;
+}
+
+.equipment-current-ac strong[role="button"]:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* 計算浮層（rule-tips.js）：武器命中、傷害、先攻、豁免、技能等數字的算式。 */
+#calculation-popup {
+  position: fixed;
+  z-index: 10020;
+  display: none;
+  width: min(18rem, calc(100vw - 20px));
+  padding: 0.9rem;
+  color: var(--text-body);
+}
+
+:where(html:not([data-ui-theme="warm"])) #calculation-popup {
+  border: 1px solid rgba(114, 133, 176, 0.28);
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 18px 38px rgba(17, 31, 63, 0.18);
+}
+
+:where(html[data-ui-theme="warm"]) #calculation-popup {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-strong);
+  box-shadow: var(--shadow-strong);
+}
+
+.calculation-popup-title {
+  margin-bottom: 0.6rem;
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 900;
+}
+
+.calculation-popup-rows {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.calculation-popup-rows div,
+.calculation-popup-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.calculation-popup-rows span,
+.calculation-popup-total span {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+.calculation-popup-rows strong {
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 900;
+  text-align: right;
+}
+
+.calculation-popup-total {
+  align-items: baseline;
+  margin-top: 0.65rem;
+  padding-top: 0.65rem;
+}
+
+:where(html:not([data-ui-theme="warm"])) .calculation-popup-total {
+  border-top: 1px solid rgba(151, 168, 201, 0.3);
+}
+
+:where(html[data-ui-theme="warm"]) .calculation-popup-total {
+  border-top: 1px solid var(--border);
+}
+
+.calculation-popup-total strong {
+  color: var(--accent);
+  font-size: var(--fs-xl);
+  font-weight: 900;
+}
+
+/* 錢袋列：攜帶物品標題下方的一列，上下各一條分隔線；金額靠左，「支出」「收入」與最近交易圖示靠右，放不下時按鈕換到下一行。 */
+.money-section {
+  margin: 0 0 0.75rem;
+  padding: 0.45rem 0;
+  border: 0;
+  border-block: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.money-title {
+  margin: 0;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 850;
+}
+
+.money-balance-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.money-overview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+}
+
+.money-overview__total {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.money-overview__icon {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  color: var(--text-muted);
+}
+
+.money-detail-toggle {
+  flex: 0 0 auto;
+  width: auto;
+  margin-left: auto;
+}
+
+.money-detail-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 750;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.money-detail-toggle input {
+  appearance: none;
+  position: relative;
+  width: 2.8rem;
+  height: 1.55rem;
+  margin: 0;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+:where(html:not([data-ui-theme="warm"])) .money-detail-toggle input {
+  border: 1px solid rgba(126, 148, 198, 0.4);
+  border-radius: 999px;
+  background: rgba(151, 168, 201, 0.35);
+}
+
+:where(html[data-ui-theme="warm"]) .money-detail-toggle input {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--accent-soft);
+}
+
+.money-detail-toggle input::after {
+  content: "";
+  position: absolute;
+  top: 0.17rem;
+  left: 0.18rem;
+  width: 1.08rem;
+  height: 1.08rem;
+  border-radius: 50%;
+  transition: transform 160ms ease;
+}
+
+:where(html:not([data-ui-theme="warm"])) .money-detail-toggle input::after {
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(18, 33, 68, 0.2);
+}
+
+:where(html[data-ui-theme="warm"]) .money-detail-toggle input::after {
+  background: var(--surface-strong);
+  box-shadow: var(--shadow-soft);
+}
+
+.money-detail-toggle input:checked { border-color: var(--accent); }
+:where(html:not([data-ui-theme="warm"])) .money-detail-toggle input:checked { background: var(--accent); }
+
+:where(html[data-ui-theme="warm"]) .money-detail-toggle input:checked { background: var(--action-fill); }
+.money-detail-toggle input:checked::after { transform: translateX(1.22rem); }
+.money-detail-toggle input:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+
+.money-secondary-btn {
+  width: auto;
+  min-height: 2.2rem;
+  margin: 0;
+  padding: 0.42rem 0.72rem;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+#money-adjust-toggle,
+#money-log-toggle { flex: 0 0 auto; }
+
+
+.money-balance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+@media (min-width: 500px) {
+  .money-balance-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.money-balance-details.is-hidden,
+.money-modal.is-hidden { display: none; }
+
+.money-balance-details { margin-top: 0.75rem; }
+
+.money-balance-grid > div {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.8rem 0.55rem;
+}
+
+:where(html:not([data-ui-theme="warm"])) .money-balance-grid > div {
+  border: 1px solid rgba(126, 148, 198, 0.25);
+  border-radius: 0.8rem;
+  background: rgba(255, 255, 255, 0.88);
+}
+
+:where(html[data-ui-theme="warm"]) .money-balance-grid > div {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-strong);
+}
+
+.money-balance-grid span {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.money-balance-grid strong { color: var(--text); font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
+
+.money-weight-summary {
+  margin: 0.55rem 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-align: right;
+}
+
+.money-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem 0.65rem;
+  align-items: start;
+}
+
+.money-grid label,
+.money-transaction > label {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.money-modal-card h4 { margin: 0 3rem 0.75rem 0; color: var(--text); }
+.money-adjust-grid { margin-bottom: 0.65rem; }
+.money-panel-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.65rem; }
+
+.money-type-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+/* 最近交易：無框時鐘圖示，外觀同標題列的「⋯ 更多」。 */
+.money-type-toggle button.money-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  min-width: 2.4rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.money-type-toggle button.money-icon-btn svg {
+  width: 21px;
+  height: 21px;
+}
+
+.money-type-toggle button.money-icon-btn:is(:hover, :focus-visible, :active) {
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent-strong);
+  transform: none;
+  translate: none;
+}
+
+.money-type-toggle button {
+  width: auto;
+  min-height: 2.2rem;
+  margin: 0;
+  padding: 0.42rem 0.72rem;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.money-type-toggle button.is-active {
+  border-color: var(--accent);
+}
+
+:where(html:not([data-ui-theme="warm"])) .money-type-toggle button.is-active {
+  background: var(--accent);
+  color: #fff;
+}
+:where(html[data-ui-theme="warm"]) .money-type-toggle button.is-active {
+  background: var(--action-fill);
+  color: var(--on-accent);
+}
+
+.money-amount-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(6.5rem, 0.4fr);
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+
+.money-amount-row input,
+.money-amount-row select { margin: 0; }
+.money-mixed-details { margin: 0.4rem 0 0.7rem; }
+.money-mixed-details summary { cursor: pointer; color: var(--accent); font-weight: 750; }
+.money-mixed-details .money-grid { margin-top: 0.6rem; }
+.money-mixed-details p { margin: 0.45rem 0 0; color: var(--text-muted); font-size: var(--fs-xs); }
+.money-submit-btn { width: 100%; margin: 0; }
+:where(html:not([data-ui-theme="warm"])) .money-submit-btn,
+:where(html:not([data-ui-theme="warm"])) #money-adjust-save { background: var(--accent); color: #fff; }
+:where(html[data-ui-theme="warm"]) .money-submit-btn,
+:where(html[data-ui-theme="warm"]) #money-adjust-save { background: var(--action-fill); color: var(--on-accent); }
+:where(html:not([data-ui-theme="warm"])) .money-submit-btn:hover,
+:where(html:not([data-ui-theme="warm"])) #money-adjust-save:hover { background: var(--accent-strong); }
+:where(html[data-ui-theme="warm"]) .money-submit-btn:hover,
+:where(html[data-ui-theme="warm"]) #money-adjust-save:hover { background: var(--action-hover); }
+
+.money-log-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-body);
+  font-size: var(--fs-sm);
+}
+
+.money-log-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.7rem;
+  padding: 0.55rem 0.65rem;
+}
+
+:where(html:not([data-ui-theme="warm"])) .money-log-list li {
+  border-radius: 0.65rem;
+  background: rgba(255, 255, 255, 0.75);
+}
+
+:where(html[data-ui-theme="warm"]) .money-log-list li {
+  border-radius: var(--radius-sm);
+  background: var(--surface-strong);
+}
+
+html[data-theme="dark"] .equipment-catalog-table tbody tr:nth-child(even),
+html[data-theme="dark"] .class-feature-table tbody tr:nth-child(even),
+html[data-theme="dark"] .money-log-list li {
+  background: var(--accent-soft);
+}
+
+.money-log-list li > span:last-child { flex: 0 0 auto; font-weight: 800; }
+
+.money-modal-card input,
+.money-grid input {
+  min-height: 2.7rem;
+  margin: 0;
+  padding: 0.6rem 0.72rem;
+  font-weight: 700;
+}
+
+.money-modal {
+  position: fixed;
+  z-index: 1200;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+:where(html:not([data-ui-theme="warm"])) .money-modal {
+  background: rgba(13, 25, 52, 0.52);
+}
+
+:where(html[data-ui-theme="warm"]) .money-modal {
+  background: var(--overlay);
+}
+
+.money-modal-card {
+  position: relative;
+  width: min(100%, 34rem);
+  max-height: min(88vh, 46rem);
+  overflow-y: auto;
+  padding: 1.1rem;
+  background: var(--surface-strong);
+  box-shadow: var(--shadow-strong);
+}
+
+:where(html:not([data-ui-theme="warm"])) .money-modal-card {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+}
+
+:where(html[data-ui-theme="warm"]) .money-modal-card {
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+}
+
+.money-modal-close {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.65rem;
+  line-height: 1;
+}
+
+.money-modal-card > label {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 0.4rem;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+
+.money-modal-card > input + label { margin-top: 0.75rem; }
+
+#money-log-modal .money-log-list { max-height: 60vh; overflow-y: auto; }
+#money-log-modal .money-balance-header { padding-right: 3.25rem; }
+
+.money-log-limit-note {
+  margin: -0.2rem 0 0.75rem;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.money-summary {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-lg);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.equipment-item-link {
+  display: inline;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  font-weight: 800;
+  line-height: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  vertical-align: baseline;
+}
+
+:where(html:not([data-ui-theme="warm"])) .equipment-item-link {
+  color: #315fc4;
+}
+
+:where(html[data-ui-theme="warm"]) .equipment-item-link {
+  color: var(--accent);
+}
+
+.equipment-item-link:hover,
+.equipment-item-link:focus-visible {
+  background: transparent;
+  box-shadow: none;
+}
+
+:where(html:not([data-ui-theme="warm"])) .equipment-item-link:hover,
+:where(html:not([data-ui-theme="warm"])) .equipment-item-link:focus-visible {
+  color: #173c94;
+}
+
+:where(html[data-ui-theme="warm"]) .equipment-item-link:hover,
+:where(html[data-ui-theme="warm"]) .equipment-item-link:focus-visible {
+  color: var(--accent);
+}
+
+/* 底部按鈕列：「商店」（主要按鈕）與「自訂物品」平分一列，跟著攜帶物品文字框在角色卡與跑團模式之間搬移；純文字管理時只剩商店。 */
+.inventory-actions {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.inventory-actions > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  font-weight: 800;
+}
+
+.inventory-actions > button[hidden] {
+  display: none;
+}
+
+.inventory-actions svg {
+  flex: 0 0 auto;
+}
+
+/* 攜帶物品區唯一的主要操作，外觀同其他主要按鈕。 */
+button.equipment-shop-launch {
+  color: var(--on-accent);
+}
+
+:where(html:not([data-ui-theme="warm"])) button.equipment-shop-launch {
+  border-color: var(--accent-strong);
+  background: var(--accent-gradient);
+}
+
+:where(html[data-ui-theme="warm"]) button.equipment-shop-launch {
+  border: 2px solid var(--ink);
+  background: var(--action-fill);
+  box-shadow: var(--shadow-control);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :where(html:not([data-ui-theme="warm"])) button.equipment-shop-launch:not(:disabled):hover,
+  :where(html[data-ui-theme="warm"]) button.equipment-shop-launch:not(:disabled):hover {
+    background: var(--action-hover, var(--accent-strong));
+    color: var(--on-accent);
+  }
+}
+
+:where(html[data-ui-theme="warm"]) button.equipment-shop-launch:not(:disabled):active {
+  box-shadow: none;
+  translate: 1px 1px;
+}
+
+/* 攜帶物品標題列只有「⋯ 更多」，選單往下展開、靠右對齊；跟著物品欄在角色卡與跑團模式之間搬移。 */
+.inventory-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.section > .inventory-heading h3 {
+  font-size: var(--fs-lg);
+  font-weight: 850;
+}
+
+.inventory-heading-mount {
+  margin-left: auto;
+}
+
+.inventory-heading-tools {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+button.inventory-more {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: none;
+  opacity: 0.8;
+  transition: color 150ms ease, opacity 150ms ease;
+}
+
+button.inventory-more svg {
+  width: 22px;
+  height: 22px;
+}
+
+button.inventory-more:is(:hover, :focus-visible, :active, [aria-expanded="true"]) {
+  background: transparent;
+  color: var(--accent-strong);
+  box-shadow: none;
+  opacity: 1;
+  transform: none;
+  translate: none;
+}
+
+button.inventory-more:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* 有可以整理成標籤的文字時，⋯ 右上角亮一個小點。 */
+.inventory-more__dot {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-strong);
+}
+
+.inventory-more__dot[hidden] {
+  display: none;
+}
+
+/* 加上 div 提高權重：跑團模式的 .tabletop-mode * { min-width: 0 } 寫在後面，權重相同時會蓋掉 min-width，選單就縮成 ⋯ 的寬度。 */
+div.inventory-more-panel {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  z-index: 40;
+  display: grid;
+  gap: 0.1rem;
+  min-width: 13.5rem;
+  padding: 0.35rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-strong);
+  box-shadow: var(--shadow-soft);
+}
+
+.inventory-more-panel[hidden],
+button.inventory-more-item[hidden],
+#inventory-heading-tabletop-mount [data-inventory-sheet-only] {
+  display: none;
+}
+
+button.inventory-more-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.5rem;
+  margin: 0;
+  padding: 0.4rem 0.65rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+
+button.inventory-more-item:is(:hover, :focus-visible, :active) {
+  background: var(--surface-soft);
+  box-shadow: none;
+  transform: none;
+  translate: none;
+}
+
+.inventory-more-separator {
+  height: 1px;
+  margin: 0.25rem 0.35rem;
+  background: var(--border);
+}
+
+/* 選單裡的開關，外觀同原本錢財區的「貨幣數量」開關。 */
+.inventory-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 2.8rem;
+  height: 1.55rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+:where(html:not([data-ui-theme="warm"])) .inventory-switch {
+  border-color: rgba(126, 148, 198, 0.4);
+  background: rgba(151, 168, 201, 0.35);
+}
+
+.inventory-switch::after {
+  content: "";
+  position: absolute;
+  top: 0.17rem;
+  left: 0.18rem;
+  width: 1.08rem;
+  height: 1.08rem;
+  border-radius: 50%;
+  background: var(--surface-strong);
+  box-shadow: var(--shadow-soft);
+  transition: transform 160ms ease;
+}
+
+:where(html:not([data-ui-theme="warm"])) .inventory-switch::after {
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(18, 33, 68, 0.2);
+}
+
+.inventory-more-switch[aria-pressed="true"] .inventory-switch {
+  border-color: var(--accent);
+  background: var(--action-fill, var(--accent));
+}
+
+:where(html:not([data-ui-theme="warm"])) .inventory-more-switch[aria-pressed="true"] .inventory-switch {
+  background: var(--accent);
+}
+
+.inventory-more-switch[aria-pressed="true"] .inventory-switch::after {
+  transform: translateX(1.22rem);
+}
+
+/* 分享模式鎖住的開關（魔法物品）：只顯示狀態，外觀同鎖定的勾選框。 */
+button.inventory-more-item[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+button.inventory-more-item[aria-disabled="true"] .inventory-switch {
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.inventory-more,
+  .inventory-switch,
+  .inventory-switch::after { transition: none; }
+}
+
+.inventory-panel {
+  margin-bottom: 0.75rem;
+}
+
+/* 負重條：上面一行是「負重 13／180 磅」（超重時右側寫「超過上限」），下面是細長進度條；選單可關掉。 */
+.inventory-weight {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0 0 0.75rem;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  line-height: 1.45;
+}
+
+.inventory-attunement {
+  margin: 0 0 0.75rem;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+
+.inventory-attunement[hidden] {
+  display: none;
+}
+
+.inventory-attuned-badge[hidden] {
+  display: none;
+}
+
+.inventory-tag.is-attuned {
+  border-color: var(--accent-strong);
+}
+
+.inventory-weight[hidden] {
+  display: none;
+}
+
+.inventory-weight__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+}
+
+.inventory-weight__bar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.inventory-weight__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--text-muted);
+}
+
+.inventory-weight.is-over,
+.inventory-over {
+  color: var(--warning);
+}
+
+.inventory-weight.is-over .inventory-weight__fill {
+  background: var(--warning);
+}
+
+.inventory-over {
+  margin: 0 0 0.6rem;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+
+button.inventory-over__hide {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-strong);
+  box-shadow: none;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+button.inventory-over__hide:is(:hover, :active) {
+  background: transparent;
+  color: var(--accent);
+  box-shadow: none;
+  transform: none;
+  translate: none;
+}
+
+.inventory-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inventory-tag-item {
+  display: inline-flex;
+  max-width: 100%;
+  margin: 0;
+}
+
+.inventory-tag-item.is-expanded {
+  flex-wrap: wrap;
+  flex-basis: 100%;
+}
+
+.inventory-tag,
+.inventory-tag__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: auto;
+  min-width: 0;
+  min-height: 2rem;
+  margin: 0;
+  padding: 0.2rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: none;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.inventory-tag:is(:hover, :focus-visible),
+.inventory-tag__toggle:is(:hover, :focus-visible) {
+  border-color: var(--border-strong);
+  background: var(--surface-soft);
+  box-shadow: none;
+  transform: none;
+  translate: none;
+}
+
+.inventory-tag-item.is-container > .inventory-tag {
+  padding-right: 0.55rem;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* 空容器的計數不是按鈕：只寫「0」、淡色。 */
+.inventory-tag__toggle.is-empty {
+  color: var(--text-muted);
+  opacity: 0.7;
+  cursor: default;
+}
+
+.inventory-tag__toggle {
+  margin-left: -1px;
+  padding-inline: 0.5rem 0.65rem;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.inventory-tag.is-equipped {
+  border-color: var(--accent);
+}
+
+.inventory-tag.is-custom {
+  border-style: dashed;
+}
+
+/* ×0 的彈藥（用完後保留）：整個標籤變灰。 */
+.inventory-tag.is-empty {
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+
+.inventory-attuned-badge,
+.inventory-tag__badge {
+  color: var(--accent-strong);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.inventory-tag__badge::before {
+  content: "· ";
+  color: var(--text-muted);
+}
+
+.inventory-item-meta .inventory-tag__badge::before {
+  content: none;
+}
+
+.inventory-container-contents {
+  flex-basis: 100%;
+  margin: 0.35rem 0 0.1rem 0.9rem;
+  padding-left: 0.7rem;
+  border-left: 1px dashed var(--border-strong);
+}
+
+/* 最外層分組標題（裝備中、身上）各佔一行。 */
+.inventory-group-label {
+  flex-basis: 100%;
+  margin: 0.3rem 0 -0.1rem;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+}
+
+.inventory-group-label:first-child {
+  margin-top: 0;
+}
+
+/* 最外層容器展開時是滿版框：名稱靠左、「N 項 ▾」靠右，內容物排在框內；收合時是一般容器標籤。 */
+.inventory-tags > .inventory-tag-item.is-box {
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 0.3rem;
+  padding: 0.25rem 0.35rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.inventory-tags > .inventory-tag-item.is-box > :is(.inventory-tag, .inventory-tag__toggle) {
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+}
+
+.inventory-tags > .inventory-tag-item.is-box > .inventory-tag {
+  padding-inline: 0.45rem;
+  font-weight: 800;
+}
+
+.inventory-tags > .inventory-tag-item.is-box > .inventory-tag__toggle {
+  margin-left: auto;
+}
+
+.inventory-tags > .inventory-tag-item.is-box > :is(.inventory-tag, .inventory-tag__toggle):is(:hover, :focus-visible) {
+  border-color: transparent;
+  background: var(--surface-soft);
+}
+
+.inventory-tags > .inventory-tag-item.is-box > .inventory-container-contents {
+  margin: 0.2rem 0.3rem 0.3rem;
+  padding-left: 0;
+  border-left: 0;
+}
+
+.inventory-container-empty,
+.inventory-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.inventory-tag--static {
+  display: inline-flex;
+  cursor: default;
+}
+
+/* 整理模式（inventory-ui.js）：標籤輕微抖動，拖曳中的標籤跟著指標（.inventory-drag-ghost），原位留半透明佔位。
+   容器標籤與展開鈕以接縫為軸一起轉；減少動態效果時不抖動，改以虛線外框提示。 */
+.inventory-arrange-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  margin: 0 0 0.6rem;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.inventory-arrange-hint[hidden] {
+  display: none;
+}
+
+button.inventory-arrange-done {
+  width: auto;
+  min-height: 2.2rem;
+  margin: 0;
+  padding: 0.3rem 0.9rem;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+
+.inventory-panel.is-arranging #inventory-tags {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.inventory-panel.is-arranging .inventory-tag {
+  cursor: grab;
+  touch-action: none;
+}
+
+.inventory-panel.is-dragging,
+.inventory-panel.is-dragging .inventory-tag {
+  cursor: grabbing;
+}
+
+.inventory-panel.is-arranging .inventory-tag,
+.inventory-panel.is-arranging .inventory-tag__toggle {
+  animation: inventory-jiggle 0.26s ease-in-out var(--inventory-jiggle-delay, 0s) infinite;
+}
+
+.inventory-panel.is-arranging .inventory-tag-item:nth-child(2n) > :is(.inventory-tag, .inventory-tag__toggle) {
+  animation-name: inventory-jiggle-alt;
+}
+
+.inventory-panel.is-arranging .inventory-tag-item.is-container > .inventory-tag {
+  transform-origin: 100% 50%;
+}
+
+.inventory-panel.is-arranging .inventory-tag-item.is-container > .inventory-tag__toggle {
+  transform-origin: 0 50%;
+}
+
+/* 裝備中的標籤不能拖曳，不抖動。 */
+.inventory-panel.is-arranging .inventory-tag-item.is-fixed > .inventory-tag {
+  animation: none;
+}
+
+.inventory-panel.is-arranging .inventory-tag-item.is-drag-source > :is(.inventory-tag, .inventory-tag__toggle) {
+  opacity: 0.35;
+  animation: none;
+}
+
+.inventory-panel.is-arranging .inventory-tag-item.is-drop-target > :is(.inventory-tag, .inventory-tag__toggle) {
+  border-color: var(--accent-strong);
+  background: var(--surface-soft);
+  box-shadow: 0 0 0 2px var(--accent);
+  animation: none;
+}
+
+/* 容器框整理時不抖動，改虛線框；放進去時整個框加強調外框。 */
+.inventory-panel.is-arranging .inventory-tags > .inventory-tag-item.is-box {
+  border-style: dashed;
+}
+
+.inventory-panel.is-arranging .inventory-tags > .inventory-tag-item.is-box > :is(.inventory-tag, .inventory-tag__toggle) {
+  animation: none;
+}
+
+.inventory-panel.is-arranging .inventory-tags > .inventory-tag-item.is-box.is-drop-target {
+  border-style: solid;
+  border-color: var(--accent-strong);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.inventory-panel.is-arranging .inventory-tags > .inventory-tag-item.is-box.is-drop-target > :is(.inventory-tag, .inventory-tag__toggle) {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.inventory-drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10000;
+  pointer-events: none;
+  transform-origin: 0 0;
+  border-radius: 999px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+  opacity: 0.95;
+}
+
+.inventory-drag-ghost > :is(.inventory-tag, .inventory-tag__toggle) {
+  background: var(--surface);
+}
+
+@keyframes inventory-jiggle {
+  0%, 100% { transform: rotate(-1.1deg); }
+  50% { transform: rotate(1.1deg) translateY(-0.5px); }
+}
+
+@keyframes inventory-jiggle-alt {
+  0%, 100% { transform: rotate(1.1deg) translateY(-0.5px); }
+  50% { transform: rotate(-1.1deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inventory-panel.is-arranging .inventory-tag,
+  .inventory-panel.is-arranging .inventory-tag__toggle {
+    animation: none;
+    border-style: dashed;
+  }
+}
+
+.inventory-tags--preview {
+  margin-bottom: 0.75rem;
+}
+
+/* Inventory dialogs: item details, custom items, and tidying legacy text.
+   The item dialog shows the shop's description (search.js) above a "持有" section, at the same width. */
+.app-dialog[data-variant="inventory-item"] .app-dialog__surface {
+  width: min(100%, 40rem);
+}
+
+/* 「刪除」「取消」「完成」排同一行：手機的按鈕列是兩欄格線（tabletop.css），三個按鈕都顯示時改三欄。 */
+.app-dialog[data-variant="inventory-item"] .app-dialog__actions:has(> button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden])) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* 分享模式只有一顆「關閉」（一般樣式）：占滿整排。 */
+.app-dialog[data-variant="inventory-item"] .app-dialog__actions:has(> button:only-of-type) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.app-dialog[data-variant="inventory-item"] .app-dialog__actions > button:only-of-type {
+  width: 100%;
+}
+
+/* 分享模式的「數量 2・位置：身上」緊接在「持有」標記行下面。 */
+.inventory-holding__amount {
+  margin: 0.15rem 0 0.5rem;
+}
+
+.inventory-holding__desc {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.inventory-holding.has-detail {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.inventory-holding__title {
+  color: var(--text);
+  font-weight: 850;
+}
+
+.inventory-holding__weight {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+/* 互動列的按鈕與數量框同一個左欄，說明與位置選單在右欄。 */
+.inventory-holding__row,
+.inventory-action-row {
+  --inventory-holding-left: 11.8rem;
+}
+
+.inventory-holding__row {
+  display: grid;
+  grid-template-columns: var(--inventory-holding-left) minmax(0, 1fr);
+  gap: 0 0.75rem;
+  align-items: end;
+}
+
+.inventory-holding__row .inventory-stepper, .inventory-bonus-transfer .inventory-stepper {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr) 2.6rem;
+  width: 100%;
+}
+
+/* 「拆分」排在數量框與位置選單之間，和數量框的 + 上下對齊（.inventory-field 有下邊距，數量框比按鈕略高）。 */
+.inventory-holding__place {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.inventory-holding__place > .inventory-field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.inventory-holding__place > .inventory-action-split {
+  flex: 0 0 auto;
+  width: auto;
+  margin-bottom: 1rem;
+}
+
+.inventory-holding__place > .inventory-action-split[hidden] {
+  display: none;
+}
+
+.inventory-holding__row[hidden] {
+  display: none;
+}
+
+/* 拆分視窗：兩堆的數量並排。 */
+.inventory-split-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 0.75rem;
+}
+
+.inventory-split-input {
+  text-align: center;
+}
+
+/* Containers have no quantity, so the location takes the whole row. */
+.inventory-holding__row > :only-child {
+  grid-column: 1 / -1;
+}
+
+/* 手機上左欄跟著數量框縮小，數量與位置維持同一列。 */
+@media (max-width: 480px) {
+  .inventory-holding__row,
+  .inventory-action-row {
+    --inventory-holding-left: 8.8rem;
+  }
+
+  .inventory-holding__place > .inventory-action-split {
+    padding-inline: 0.5rem;
+  }
+}
+
+/* 自訂物品：名稱與磅數 3.5：1 同一列；描述自成一列。 */
+.inventory-custom-row--name {
+  display: grid;
+  grid-template-columns: minmax(0, 3.5fr) minmax(0, 1fr);
+  gap: 0 0.75rem;
+  align-items: end;
+}
+
+@media (max-width: 299px) {
+  .inventory-custom-row--name {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.inventory-desc-input {
+  min-height: 4.5rem;
+  resize: vertical;
+}
+
+/* 視窗標題下方的說明（標題列分隔線上方），同商店標題下的財產。 */
+.inventory-dialog-heading {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.app-dialog__header .inventory-dialog-subtitle {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+/* On phones the shared description keeps two compact columns here (the shop stacks them),
+   so the holding controls stay near the top. */
+@media (max-width: 480px) {
+  .app-dialog[data-variant="inventory-item"] .equipment-detail-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .app-dialog[data-variant="inventory-item"] .equipment-detail-stats > div {
+    padding: 0.5rem 0.6rem;
+  }
+}
+
+.inventory-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+  color: var(--text-body);
+}
+
+.inventory-item-note {
+  margin: 0 0 0.75rem;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.inventory-form-select {
+  flex: 1 1 100%;
+  max-width: 100%;
+}
+
+/* 防禦者的加值分配：物品視窗與跑團武器卡共用。 */
+.inventory-bonus-transfer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.inventory-bonus-transfer__label {
+  color: var(--text-body);
+  font-size: var(--fs-sm);
+}
+
+/* 持有區的互動列（裝備、檢定、使用次數、飲用、投擲、卷軸）：按鈕在左欄，說明或標籤在右欄；第二顆按鈕放右欄、與左欄同寬。 */
+.inventory-item-actions {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 0.85rem;
+}
+
+.inventory-action-row {
+  display: grid;
+  grid-template-columns: var(--inventory-holding-left) minmax(0, 1fr);
+  gap: 0.35rem 0.75rem;
+  align-items: center;
+}
+
+.inventory-action-row__text {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  color: var(--text-body);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.inventory-action-row__buttons {
+  display: contents;
+}
+
+.inventory-action-button {
+  grid-column: 1;
+  grid-row: 1;
+  width: 100%;
+  min-height: 2.6rem;
+  padding: 0.35rem 0.9rem;
+}
+
+.inventory-action-button + .inventory-action-button {
+  grid-column: 2;
+  max-width: var(--inventory-holding-left);
+}
+
+/* 魔法物品的次數池：數字框在左欄、說明在右欄，恢復按鈕在說明下一行的右欄。 */
+.inventory-charge-row .inventory-stepper {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr) 2.6rem;
+  grid-column: 1;
+  grid-row: 1;
+  width: 100%;
+}
+
+.inventory-charge-row .inventory-action-button {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: start;
+  width: auto;
+  max-width: 100%;
+}
+
+/* 兩顆按鈕（穿戴與同調）佔滿兩欄時，說明在按鈕下一行。 */
+.inventory-action-row--stacked .inventory-action-row__text {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.inventory-action-tag {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.inventory-spell-link {
+  display: inline;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline solid currentColor;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
+/* 極窄時左右欄改上下排。 */
+@media (max-width: 339px) {
+  .inventory-holding__row,
+  .inventory-action-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inventory-action-row__text,
+  .inventory-action-tag,
+  .inventory-action-row--stacked .inventory-action-row__text {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .inventory-action-button {
+    grid-row: auto;
+  }
+
+  .inventory-action-button + .inventory-action-button {
+    grid-column: 1;
+    max-width: none;
+  }
+
+  .inventory-charge-row .inventory-stepper,
+  .inventory-charge-row .inventory-action-button {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
+/* 裝備武器時的選手視窗：目前主手、副手。 */
+.inventory-hand-status {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 0.75rem;
+}
+
+.inventory-hand-status__row {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.inventory-hand-status dt {
+  color: var(--text-muted);
+}
+
+.inventory-hand-status dd {
+  margin: 0;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.inventory-field {
+  display: grid;
+  gap: 0.3rem;
+  margin-bottom: 0.75rem;
+  font-size: var(--fs-sm);
+}
+
+.inventory-field__label {
+  color: var(--text-muted);
+}
+
+.inventory-stepper {
+  display: inline-grid;
+  grid-template-columns: 2.6rem minmax(4rem, 6rem) 2.6rem;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.inventory-stepper__button {
+  width: 2.6rem;
+  min-height: 2.6rem;
+  padding: 0;
+}
+
+.inventory-stepper__input {
+  text-align: center;
+  -moz-appearance: textfield;
+}
+
+.inventory-stepper__input::-webkit-inner-spin-button,
+.inventory-stepper__input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.inventory-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+.inventory-check input {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.inventory-add-heading {
+  margin: 0.9rem 0 0.4rem;
+  color: var(--accent-strong);
+  font-size: var(--fs-md);
+}
+
+/* Shop and cart share one frame, so the cart reads as another page of the same window; 48.5rem fits all twelve categories on one row. */
+.app-dialog[data-variant="equipment-shop"] .app-dialog__surface,
+.app-dialog[data-variant="equipment-shop-cart"] .app-dialog__surface {
+  width: min(100%, 48.5rem);
+  height: min(90vh, 48rem);
+  height: min(90dvh, 48rem);
+}
+
+.app-dialog[data-variant="equipment-shop-cart"] {
+  background: transparent;
+}
+
+/* Surface tokens are translucent in classic light; stack them on the opaque input colour so the shop never shows through. */
+.app-dialog[data-variant="equipment-shop-cart"] .app-dialog__surface,
+.app-dialog[data-variant="equipment-shop-cart"] .app-dialog__actions {
+  background: linear-gradient(var(--surface-soft), var(--surface-soft)), linear-gradient(var(--surface-strong), var(--surface-strong)), var(--input-bg);
+}
+
+.app-dialog[data-variant="equipment-shop"] .app-dialog__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.app-dialog[data-variant="equipment-shop-cart"] .app-dialog__body {
+  flex: 1 1 auto;
+  align-content: start;
+}
+
+.equipment-shop__heading {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.app-dialog__header .equipment-shop__balance {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+.equipment-shop__header-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.equipment-shop__icon-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+}
+
+.equipment-shop__badge {
+  position: absolute;
+  top: -0.4rem;
+  right: -0.4rem;
+  min-width: 1.3rem;
+  height: 1.3rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  color: var(--on-accent);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  line-height: 1.3rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.equipment-shop__badge[hidden],
+.equipment-shop__categories[hidden],
+.equipment-shop__cart-empty[hidden] {
+  display: none;
+}
+
+/* Cart title row; 「清空購物清單」 lives in the footer beside the checkout buttons. */
+.equipment-shop__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.equipment-shop__title-row h2 {
+  margin: 0;
+}
+
+.equipment-shop {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.equipment-shop__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+}
+
+.equipment-shop__search {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 2.5rem;
+  margin: 0;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-base);
+}
+
+.equipment-shop__search:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.equipment-shop__category-toggle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.35rem;
+  width: auto;
+  min-height: 2.5rem;
+  margin: 0;
+  padding: 0.35rem 0.8rem;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.equipment-shop__category-arrow {
+  font-size: 0.8em;
+}
+
+.equipment-shop .equipment-shop__category-toggle.is-expanded {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+.equipment-shop__categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0 1rem 0.75rem;
+}
+
+.equipment-shop__category {
+  width: auto;
+  min-height: 2.2rem;
+  margin: 0;
+  padding: 0.3rem 0.6rem;
+  font-size: var(--fs-sm);
+}
+
+/* Selected category, active filter and cart count share the primary action colour. */
+.equipment-shop .equipment-shop__category[aria-pressed="true"],
+.equipment-shop .equipment-shop__category-toggle.is-filtered,
+.bestiary-viewer__header-button.is-filtered,
+.bestiary-viewer__header-button[aria-pressed="true"],
+.bestiary-viewer__chip[aria-pressed="true"],
+.equipment-shop__magic-toggle[aria-pressed="true"],
+.magic-item-segmented__button[aria-pressed="true"],
+.equipment-shop__badge {
+  color: var(--on-accent);
+}
+
+:where(html:not([data-ui-theme="warm"])) .equipment-shop .equipment-shop__category[aria-pressed="true"],
+:where(html:not([data-ui-theme="warm"])) .equipment-shop .equipment-shop__category-toggle.is-filtered,
+:where(html:not([data-ui-theme="warm"])) .bestiary-viewer__header-button.is-filtered,
+:where(html:not([data-ui-theme="warm"])) .bestiary-viewer__header-button[aria-pressed="true"],
+:where(html:not([data-ui-theme="warm"])) .bestiary-viewer__chip[aria-pressed="true"],
+:where(html:not([data-ui-theme="warm"])) .bestiary-viewer__header-button.is-filtered:not(:disabled):hover,
+:where(html:not([data-ui-theme="warm"])) .bestiary-viewer__header-button[aria-pressed="true"]:not(:disabled):hover,
+:where(html:not([data-ui-theme="warm"])) .bestiary-viewer__chip[aria-pressed="true"]:not(:disabled):hover,
+:where(html:not([data-ui-theme="warm"])) .equipment-shop__magic-toggle[aria-pressed="true"],
+:where(html:not([data-ui-theme="warm"])) .equipment-shop__magic-toggle[aria-pressed="true"]:not(:disabled):hover,
+:where(html:not([data-ui-theme="warm"])) .magic-item-segmented__button[aria-pressed="true"],
+:where(html:not([data-ui-theme="warm"])) .magic-item-segmented__button[aria-pressed="true"]:not(:disabled):hover,
+:where(html:not([data-ui-theme="warm"])) .equipment-shop__badge {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
+}
+
+:where(html[data-ui-theme="warm"]) .equipment-shop .equipment-shop__category[aria-pressed="true"],
+:where(html[data-ui-theme="warm"]) .equipment-shop .equipment-shop__category-toggle.is-filtered,
+:where(html[data-ui-theme="warm"]) .bestiary-viewer__header-button.is-filtered,
+:where(html[data-ui-theme="warm"]) .bestiary-viewer__header-button[aria-pressed="true"],
+:where(html[data-ui-theme="warm"]) .bestiary-viewer__chip[aria-pressed="true"],
+:where(html[data-ui-theme="warm"]) .bestiary-viewer__header-button.is-filtered:not(:disabled):hover,
+:where(html[data-ui-theme="warm"]) .bestiary-viewer__header-button[aria-pressed="true"]:not(:disabled):hover,
+:where(html[data-ui-theme="warm"]) .bestiary-viewer__chip[aria-pressed="true"]:not(:disabled):hover,
+:where(html[data-ui-theme="warm"]) .equipment-shop__magic-toggle[aria-pressed="true"],
+:where(html[data-ui-theme="warm"]) .equipment-shop__magic-toggle[aria-pressed="true"]:not(:disabled):hover,
+:where(html[data-ui-theme="warm"]) .magic-item-segmented__button[aria-pressed="true"],
+:where(html[data-ui-theme="warm"]) .magic-item-segmented__button[aria-pressed="true"]:not(:disabled):hover,
+:where(html[data-ui-theme="warm"]) .equipment-shop__badge {
+  border-color: var(--border-strong);
+  background: var(--action-fill);
+}
+
+.equipment-shop__list {
+  flex: 1 1 auto;
+  min-height: 8rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 1rem 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.equipment-shop__section-title {
+  margin: 0.85rem 0 0.3rem;
+  color: var(--accent-strong);
+  font-size: var(--fs-base);
+}
+
+/* Rows of one section share columns: name (longest name + one character), right-aligned price, spacer, count and buttons. */
+.equipment-shop__items,
+.equipment-shop__cart-list {
+  display: grid;
+  grid-template-columns: fit-content(60%) auto minmax(0, 1fr) auto auto;
+  column-gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.equipment-shop__group,
+.equipment-shop__item,
+.equipment-shop__cart-line {
+  grid-column: 1 / -1;
+}
+
+.equipment-shop__group {
+  padding: 0.55rem 0 0.15rem;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+
+.equipment-shop__item,
+.equipment-shop__cart-line {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr) auto auto;
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.equipment-shop__item-name,
+.equipment-shop__cart-name {
+  grid-column: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.equipment-shop__cart-name {
+  font-weight: 700;
+}
+
+.equipment-shop__in-cart,
+.equipment-shop__quantity {
+  grid-column: 4;
+}
+
+.equipment-shop__add,
+.equipment-shop__remove {
+  grid-column: 5;
+}
+
+.equipment-shop__item--scroll .equipment-shop__scroll-options {
+  grid-column: 2 / 4;
+}
+
+.equipment-shop__detail {
+  display: inline;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.equipment-shop__detail:hover,
+.equipment-shop__detail:focus-visible {
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  color: var(--accent-strong);
+}
+
+.equipment-shop__price,
+.equipment-shop__subtotal {
+  grid-column: 2;
+  justify-self: end;
+  padding-left: 0.5rem;
+  color: var(--text-body);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.equipment-shop__in-cart {
+  color: var(--accent-strong);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.equipment-shop__add {
+  width: auto;
+  min-width: 3.5rem;
+  min-height: 2.4rem;
+  margin: 0;
+  padding: 0.3rem 0.75rem;
+  font-size: var(--fs-sm);
+}
+
+.equipment-shop__scroll-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.equipment-shop__scroll-options select {
+  flex: 1 1 10rem;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.4rem;
+  margin: 0;
+  padding: 0.35rem 0.6rem;
+}
+
+/* The level choice only needs room for "1 環（50 金幣）"; the spell name takes the rest. */
+.equipment-shop__scroll-options .equipment-shop__scroll-level {
+  flex: 0 0 auto;
+}
+
+.app-dialog__body .equipment-shop__empty,
+.app-dialog__body .equipment-shop__cart-empty {
+  margin: 0.75rem 0;
+  color: var(--text-muted);
+}
+
+.equipment-shop__quantity {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.equipment-shop__step {
+  width: 2.2rem;
+  min-width: 2.2rem;
+  min-height: 2.2rem;
+  margin: 0;
+  padding: 0;
+  line-height: 1;
+}
+
+/* − and ＋ already adjust the amount, so the native spinner is hidden and the field keeps its width for digits. */
+.equipment-shop input.equipment-shop__quantity-input {
+  appearance: textfield;
+  -moz-appearance: textfield;
+  flex: 0 0 3.6rem;
+  width: 3.6rem;
+  min-height: 2.2rem;
+  margin: 0;
+  padding: 0.2rem;
+  font-size: var(--fs-base);
+  text-align: center;
+}
+
+.equipment-shop input.equipment-shop__quantity-input::-webkit-inner-spin-button,
+.equipment-shop input.equipment-shop__quantity-input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.equipment-shop__remove {
+  width: auto;
+  min-height: 2.2rem;
+  margin: 0;
+  padding: 0.25rem 0.6rem;
+  font-size: var(--fs-sm);
+}
+
+/* Footer: total or shortfall on the left, narrow action buttons on the right; the text wraps above when space runs out. */
+.app-dialog[data-variant="equipment-shop"] .app-dialog__actions,
+.app-dialog[data-variant="equipment-shop-cart"] .app-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.app-dialog[data-variant="equipment-shop"] .app-dialog__actions button,
+.app-dialog[data-variant="equipment-shop-cart"] .app-dialog__actions button {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 5.5rem;
+  padding-inline: 0.9rem;
+}
+
+.equipment-shop__footer-buttons {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.55rem;
+  margin-left: auto;
+}
+
+.equipment-shop__footer-text {
+  flex: 1 1 13rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-weight: 800;
+  text-align: left;
+}
+
+.equipment-shop__footer-text:empty {
+  flex-basis: 0;
+}
+
+/* Checkout confirmation: the items, then the total and what is left. */
+.app-dialog[data-variant="equipment-shop-confirm"] .equipment-shop__confirm-list {
+  margin: 0 0 0.75rem;
+  padding-inline-start: 1.4em;
+  color: var(--text-body);
+  line-height: 1.6;
+}
+
+.app-dialog[data-variant="equipment-shop-confirm"] .equipment-shop__confirm-summary {
+  display: grid;
+  gap: 0.2rem;
+  color: var(--text);
+  font-weight: 800;
+  white-space: normal;
+}
+
+.equipment-shop__footer-text.is-shortfall {
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+.app-dialog[data-variant="equipment-detail"] .app-dialog__surface,
+.app-dialog[data-variant="magic-item-grant"] .app-dialog__surface {
+  width: min(100%, 40rem);
+}
+
+/* 魔法物品模式：沒有購物與結帳，整列可點，名稱靠左、稀有度與同調靠右。 */
+.app-dialog[data-variant="equipment-shop"][data-shop-mode="magic"] .app-dialog__actions {
+  display: none;
+}
+
+.equipment-shop__item--magic {
+  display: block;
+  padding: 0;
+}
+
+.magic-shop__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.3rem 0.25rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.magic-shop__row:hover,
+.magic-shop__row:focus-visible {
+  background: var(--surface-soft);
+  box-shadow: none;
+  transform: none;
+  color: var(--accent-strong);
+}
+
+.magic-shop__name {
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.magic-shop__label {
+  min-width: 0;
+}
+
+.magic-shop__name {
+  display: block;
+}
+
+.magic-shop__name-en {
+  display: block;
+  font-size: 0.85em;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.magic-shop__meta {
+  display: inline-flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.15rem 0.5rem;
+  max-width: 55%;
+  color: var(--text-body);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.magic-shop__attunement {
+  color: var(--accent-strong);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+}
+
+/* 怪物資料查詢視窗（bestiary-viewer.js）：沿用商店的框（標題列、搜尋、清單捲動），沒有底部按鈕列；
+   一列＝名稱與英文名、CR 與體型類型、☆（挑選模式是「選擇」），依 CR 分組。 */
+.app-dialog[data-variant="bestiary-viewer"] .app-dialog__surface {
+  width: min(100%, 48.5rem);
+  height: min(90vh, 48rem);
+  height: min(90dvh, 48rem);
+}
+
+.app-dialog[data-variant="bestiary-viewer"] .app-dialog__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.bestiary-viewer__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 0.6rem;
+}
+
+.bestiary-viewer__toolbar .bestiary-viewer__search {
+  flex: 1 1 12rem;
+}
+
+/* 排序與 CR 下拉和搜尋框同高（21.26 第 19 項）。 */
+.bestiary-viewer__select {
+  flex: 0 0 auto;
+  width: auto;
+  height: 2.5rem;
+  min-height: 2.5rem;
+  margin: 0;
+  padding-block: 0.3rem;
+  font-size: max(var(--ios-control-font-floor), var(--fs-sm));
+}
+
+.bestiary-viewer__header-button svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: currentColor;
+}
+
+.bestiary-viewer__bookmark-toggle {
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+/* 篩選、書籤的數字徽章收在按鈕框裡（窄螢幕時按鈕只有 42px 寬，凸出去的徽章會讓內容比按鈕寬）。 */
+.bestiary-viewer__header-button .equipment-shop__badge {
+  top: 0.1rem;
+  right: 0.1rem;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  padding: 0 0.2rem;
+  line-height: 1.1rem;
+}
+
+/* 一般查詢模式搜尋列下面的灰字小提醒（bestiary-viewer.js；挑選模式沒有）。 */
+.bestiary-viewer__hint {
+  margin: -0.2rem 0 0;
+  padding: 0 1rem 0.6rem;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+.bestiary-viewer__hint-icon {
+  margin-inline-end: 0.3em;
+}
+
+.bestiary-viewer__banner {
+  margin: 0 1rem 0.6rem;
+  padding: 0.5rem 0.7rem;
+  border-left: 4px solid var(--accent-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  font-size: var(--fs-sm);
+}
+
+.bestiary-viewer__panel {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 1rem 0.75rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.bestiary-viewer__panel[hidden],
+.bestiary-viewer__filterbar[hidden],
+.bestiary-card__source[hidden] {
+  display: none;
+}
+
+.bestiary-viewer__panel-row {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: start;
+}
+
+.bestiary-viewer__panel-label {
+  padding-top: 0.45rem;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+
+.bestiary-viewer__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.bestiary-viewer__chip {
+  width: auto;
+  min-height: 2rem;
+  margin: 0;
+  padding: 0.2rem 0.55rem;
+  font-size: var(--fs-sm);
+}
+
+.bestiary-viewer__cr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.bestiary-viewer__panel-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+.bestiary-viewer__filterbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  padding: 0 1rem 0.55rem;
+  color: var(--text-body);
+  font-size: var(--fs-sm);
+}
+
+.bestiary-viewer__filterbar strong {
+  color: var(--accent-strong);
+}
+
+.bestiary-viewer__link {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--accent-strong);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.bestiary-viewer__link:hover,
+.bestiary-viewer__link:focus-visible {
+  background: none;
+  box-shadow: none;
+  transform: none;
+  color: var(--accent-strong);
+}
+
+.bestiary-viewer__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.5rem;
+  margin: 0.8rem 0 0.15rem;
+  padding: 0.2rem 0.25rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--accent-strong);
+  font-size: var(--fs-base);
+}
+
+.bestiary-viewer__group small {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.bestiary-viewer__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bestiary-viewer__item {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.bestiary-viewer__item.is-current {
+  background: var(--surface-soft);
+}
+
+.bestiary-viewer__item .bestiary-viewer__row {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bestiary-viewer__names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bestiary-viewer__name-en {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.bestiary-viewer__meta {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0 0.5rem;
+  max-width: 55%;
+  color: var(--text-body);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-align: right;
+}
+
+.bestiary-viewer__meta b {
+  color: var(--text);
+}
+
+.bestiary-viewer__note {
+  flex-basis: 100%;
+  color: var(--warning);
+}
+
+.bestiary-viewer__star {
+  flex: 0 0 auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  min-height: 2.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.bestiary-viewer__star[aria-pressed="true"] {
+  color: var(--accent-strong);
+}
+
+.bestiary-viewer__star:not(:disabled):hover,
+.bestiary-viewer__star:focus-visible {
+  background: var(--surface-soft);
+  box-shadow: none;
+  transform: none;
+}
+
+.bestiary-viewer__star:disabled {
+  opacity: 0.45;
+}
+
+.bestiary-viewer__choose {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 2.25rem;
+  margin: 0 0 0 0.25rem;
+  padding: 0.2rem 0.7rem;
+  font-size: var(--fs-sm);
+}
+
+.bestiary-viewer__empty {
+  margin: 1.5rem 0.5rem;
+  color: var(--text-body);
+  line-height: 1.7;
+}
+
+.bestiary-viewer__empty strong {
+  display: block;
+  margin-bottom: 0.3rem;
+  color: var(--text);
+}
+
+.bestiary-viewer__empty p {
+  margin: 0;
+}
+
+.bestiary-viewer__warning {
+  margin: 0.6rem 0 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: var(--fs-sm);
+}
+
+/* 資料卡：疊在清單上；標題列中文名、英文名、☆ 與關閉；沒有底部按鈕（挑選模式才有「選擇這隻」）。 */
+.app-dialog[data-variant="bestiary-card"] .app-dialog__surface {
+  width: min(100%, 40rem);
+}
+
+.app-dialog[data-variant="creature-sheet"] .app-dialog__surface {
+  width: min(100%, 40rem);
+}
+
+.creature-sheet,
+.creature-sheet__heading,
+.creature-sheet__ability,
+.creature-sheet__details {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.creature-sheet,
+.creature-sheet__group {
+  display: grid;
+  gap: .65rem;
+}
+
+.app-dialog__body .creature-sheet p,
+.app-dialog__body .creature-sheet h3,
+.app-dialog__body .creature-sheet h4,
+.creature-sheet__heading p,
+.polymorph-condition p {
+  margin: 0;
+}
+
+.creature-sheet__heading p,
+.creature-sheet__meta,
+.creature-sheet__ability small {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.creature-sheet__notes,
+.creature-sheet__ability {
+  display: grid;
+  gap: .35rem;
+}
+
+.creature-sheet__ability,
+.creature-sheet__hp {
+  padding: .6rem .7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.creature-sheet__hp {
+  display: grid;
+  gap: .45rem;
+}
+
+.creature-sheet__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+  min-width: 0;
+}
+
+.creature-sheet__controls button {
+  white-space: nowrap;
+}
+
+.creature-sheet__controls input:not([type="checkbox"]) {
+  width: 6em;
+  min-height: 2.1rem;
+  font: inherit;
+}
+
+.creature-sheet__error {
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
+
+.creature-sheet__error:empty {
+  display: none;
+}
+
+.creature-sheet__details summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.creature-sheet__details .beast-card {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.polymorph-card .polymorph-card__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem 1rem;
+  margin: 0;
+}
+
+.polymorph-card p,
+.polymorph-card dd {
+  margin: 0;
+}
+
+.polymorph-card dt {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.polymorph-condition {
+  display: grid;
+  gap: .35rem;
+  padding-top: .55rem;
+  margin-top: .55rem;
+  border-top: 1px solid var(--border);
+}
+
+.bestiary-card__heading {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.app-dialog__header .bestiary-card__name-en {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.bestiary-card__status {
+  margin: 1.5rem 0 0.75rem;
+  color: var(--text-body);
+  text-align: center;
+}
+
+.bestiary-card__retry {
+  display: block;
+  width: auto;
+  margin: 0 auto;
+}
+
+.bestiary-card__source {
+  margin: 0.9rem 0 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+/* 自訂生物（5c）：清單名稱後的「自創」小標；資料卡底部的 {名稱} 提示＋複製（分享頁不顯示）。 */
+.bestiary-viewer__tag {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  line-height: 1.4;
+  vertical-align: 0.1em;
+  white-space: nowrap;
+}
+
+.bestiary-card__token {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+  margin: 0.9rem 0 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.bestiary-card__token[hidden] {
+  display: none;
+}
+
+.bestiary-card__token code {
+  color: var(--text);
+  font-weight: 900;
+}
+
+.bestiary-card__copy {
+  width: auto;
+  min-height: 1.9rem;
+  margin: 0 0 0 auto;
+  padding: 0 0.7rem;
+  font-size: var(--fs-xs);
+}
+
+.bestiary-card__token + .bestiary-card__source {
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 520px) {
+  .app-dialog[data-variant="bestiary-viewer"] .app-dialog__surface {
+    height: 92vh;
+    height: 92dvh;
+  }
+
+  .bestiary-viewer__toolbar,
+  .bestiary-viewer__list {
+    padding-inline: 0.8rem;
+  }
+
+  .bestiary-viewer__panel,
+  .bestiary-viewer__banner {
+    margin-inline: 0.8rem;
+  }
+
+  .bestiary-viewer__filterbar,
+  .bestiary-viewer__hint {
+    padding-inline: 0.8rem;
+  }
+}
+
+/* 取得視窗：說明自己捲動，選項固定在下方，長說明也不必捲到底才看到要選什麼。 */
+.app-dialog[data-variant="magic-item-grant"] .app-dialog__body {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.app-dialog[data-variant="magic-item-grant"] .magic-item-detail {
+  flex: 0 1 auto;
+  min-height: 5rem;
+  padding: 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.magic-item-fields {
+  flex: 0 0 auto;
+  max-height: 45vh;
+  max-height: 45dvh;
+  padding: 0.75rem 1rem 0;
+  border-top: 1px solid var(--border);
+  overflow-y: auto;
+}
+
+.magic-item-detail__subtitle,
+.app-dialog__body .magic-item-detail__subtitle {
+  margin: 0 0 0.6rem;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+.magic-item-detail__manual,
+.app-dialog__body .magic-item-detail__manual {
+  margin: 0.25rem 0 0;
+  color: var(--warning);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+.magic-item-detail__status,
+.app-dialog__body .magic-item-detail__status {
+  margin: 0 0 0.5rem;
+  color: var(--text-muted);
+}
+
+.magic-item-detail__retry {
+  width: auto;
+  min-height: 2.4rem;
+  margin: 0;
+  padding: 0.3rem 0.9rem;
+}
+
+.magic-item-field .inventory-field__label {
+  font-weight: 700;
+}
+
+.magic-item-segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.magic-item-segmented__button {
+  flex: 1 1 auto;
+  width: auto;
+  min-height: 2.6rem;
+  margin: 0;
+  padding: 0.3rem 0.7rem;
+  font-size: var(--fs-sm);
+}
+
+.inventory-holding.has-detail > .magic-item-detail {
+  margin-bottom: 0.75rem;
+}
+
+/* 魔法物品（含自訂物品）詳情：一長串不斷行的字（玩家寫的說明、網址）在窄螢幕斷行，不撐寬視窗（6a 審查）。 */
+.magic-item-detail,
+.magic-item-detail * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.app-dialog__body .equipment-detail-dialog__meta {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+@media (max-width: 520px) {
+  .app-dialog[data-variant="equipment-shop"] .app-dialog__surface,
+  .app-dialog[data-variant="equipment-shop-cart"] .app-dialog__surface {
+    height: 92vh;
+    height: 92dvh;
+  }
+
+  .equipment-shop__toolbar,
+  .equipment-shop__list {
+    padding-inline: 0.8rem;
+  }
+
+  .equipment-shop__categories {
+    padding-inline: 0.8rem;
+  }
+
+  .equipment-shop__item--scroll .equipment-shop__scroll-options {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .equipment-shop__item--scroll .equipment-shop__in-cart,
+  .equipment-shop__item--scroll .equipment-shop__add {
+    grid-row: 1;
+  }
+}
+
+@media (max-width: 340px) {
+  .equipment-shop__cart-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name subtotal"
+      "quantity remove";
+  }
+
+  .equipment-shop__cart-name { grid-area: name; }
+  .equipment-shop__subtotal { grid-area: subtotal; }
+  .equipment-shop__quantity { grid-area: quantity; }
+  .equipment-shop__remove { grid-area: remove; }
+}
+
+/* Narrow phones: the cart's three footer buttons share the full row with tighter padding instead of overflowing on the left. */
+@media (max-width: 370px) {
+  .app-dialog[data-variant="equipment-shop-cart"] .equipment-shop__footer-buttons {
+    flex: 1 1 100%;
+    gap: 0.45rem;
+    margin-left: 0;
+  }
+
+  .app-dialog[data-variant="equipment-shop-cart"] .app-dialog__actions button {
+    flex: 1 1 auto;
+    min-width: 4rem;
+    padding-inline: 0.5rem;
+  }
+}
+
+#tab-actions .form-row.small-text {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+@media (max-width: 319px) {
+  #tab-actions .form-row.small-text {
+    grid-template-columns: 1fr;
+  }
+}
+
+#tab-actions .form-row.small-text input {
+  min-height: 2.6rem;
+  padding: 0.55rem 0.65rem;
+  font-size: var(--fs-md);
+  font-weight: 750;
+  text-align: left;
+  box-shadow: none;
+}
+
+:where(html:not([data-ui-theme="warm"])) #tab-actions .form-row.small-text input {
+  border-radius: 8px;
+  background: #fff;
+}
+
+:where(html[data-ui-theme="warm"]) #tab-actions .form-row.small-text input {
+  border-radius: var(--radius-sm);
+  background: var(--surface-strong);
+}
+
+/* 自訂物品（6a，規劃 21.32）：物品欄「自訂物品」視窗的「從資料庫選」清單、轉成作品的捷徑小字連結、物品詳情的「到「自創房規資料庫」編輯 ›」。 */
+.inventory-custom-tabs {
+  margin-bottom: 0.75rem;
+}
+
+.inventory-library-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.inventory-library-item__label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  cursor: pointer;
+}
+
+.inventory-library-item__label input {
+  flex: none;
+  margin: 0.2rem 0 0;
+}
+
+.inventory-library-item__text {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inventory-library-item__meta {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.inventory-user-item-shortcut,
+.user-item-detail__edit-line {
+  margin: 0.5rem 0 0;
+}
+
+.inventory-user-item-shortcut__link,
+.user-item-detail__edit {
+  display: inline;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.inventory-user-item-shortcut__link:hover,
+.user-item-detail__edit:hover {
+  text-decoration: underline;
+}
+
+.inventory-user-item-shortcut__arrow,
+.user-item-detail__arrow {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.user-item-detail__effects {
+  margin: 0.5rem 0 0;
+}
+
+/* 新武器・護甲（6b）：選「特殊」而目前角色沒有熟練（訓練）時的一行提示。 */
+.user-content-note.user-item-special-note {
+  color: var(--warning);
+  font-weight: 700;
+}
